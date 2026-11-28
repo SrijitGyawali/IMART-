@@ -1,6 +1,7 @@
 "use client";
 
-import { createContext, useContext, useMemo, useSyncExternalStore } from "react";
+import { createContext, useContext, useEffect, useMemo, useState, useSyncExternalStore } from "react";
+import { getPublishedCartIds } from "@/app/(store)/checkout/actions";
 import type { CartItem } from "@/lib/types";
 
 const STORAGE_KEY = "imart-cart";
@@ -45,8 +46,6 @@ function subscribe(listener: () => void) {
   };
 }
 
-const noopSubscribe = () => () => {};
-
 interface CartContextValue {
   items: CartItem[];
   count: number;
@@ -80,8 +79,29 @@ const actions = {
 const CartContext = createContext<CartContextValue | null>(null);
 
 export function CartProvider({ children }: { children: React.ReactNode }) {
-  const items = useSyncExternalStore(subscribe, readCart, () => EMPTY);
-  const hydrated = useSyncExternalStore(noopSubscribe, () => true, () => false);
+  const savedItems = useSyncExternalStore(subscribe, readCart, () => EMPTY);
+  const [hydrated, setHydrated] = useState(false);
+  const items = hydrated ? savedItems : EMPTY;
+
+  useEffect(() => {
+    let disposed = false;
+    const ids = [...new Set(readCart().map(item => item.productId))];
+    const batchSize = 100;
+    const batches = Array.from({ length: Math.ceil(ids.length / batchSize) }, (_, index) =>
+      ids.slice(index * batchSize, (index + 1) * batchSize),
+    );
+    Promise.all(batches.map(getPublishedCartIds)).then(results => {
+      if (disposed || results.some(result => result === null)) return;
+      const published = new Set(results.flatMap(result => result ?? []));
+      const hidden = new Set(ids.filter(id => !published.has(id)));
+      if (hidden.size) updateCart(current => current.filter(item => !hidden.has(item.productId)));
+    }).catch(() => {
+      // Keep the saved cart if verification is temporarily unavailable.
+    }).finally(() => {
+      if (!disposed) setHydrated(true);
+    });
+    return () => { disposed = true; };
+  }, []);
 
   const value = useMemo<CartContextValue>(
     () => ({

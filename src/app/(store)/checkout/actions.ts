@@ -1,6 +1,7 @@
 "use server";
 
 import { createClient } from "@/lib/supabase/server";
+import { isStorefrontId } from "@/lib/storefront/validation";
 import { checkoutSchema } from "@/lib/validation";
 import type { CartItem } from "@/lib/types";
 
@@ -8,6 +9,15 @@ interface PlaceOrderResult {
   ok: boolean;
   orderId?: string;
   error?: string;
+}
+
+export async function getPublishedCartIds(items: string[]): Promise<string[] | null> {
+  if (!Array.isArray(items) || items.length > 100) return null;
+  const ids = [...new Set(items.filter(item => typeof item === "string" && isStorefrontId(item)))];
+  if (!ids.length) return [];
+  const supabase = await createClient();
+  const { data, error } = await supabase.from("products").select("id").in("id", ids).eq("active", true);
+  return error ? null : data.map(row => row.id);
 }
 
 export async function placeOrder(

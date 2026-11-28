@@ -2,16 +2,20 @@ import { createClient } from "@/lib/supabase/server";
 import { CATALOGUE_PAGE_SIZE, MAX_CATALOGUE_PAGE, type ProductFilters } from "@/lib/catalogue-filters";
 import type { Brand, Category, Customer, Product, PublicProduct, Sale, SaleItem, Supplier } from "@/lib/types";
 
-export async function getCategories(): Promise<Category[]> {
+export async function getCategories({ publishedOnly = false } = {}): Promise<Category[]> {
   const supabase = await createClient();
-  const { data } = await supabase.from("categories").select("*").order("name");
+  const { data } = await (publishedOnly
+    ? supabase.from("categories").select("*,products!inner()").eq("products.active", true)
+    : supabase.from("categories").select("*")).order("name");
   const categories: Category[] = data ?? [];
   return categories.sort((a, b) => (a.sort_order ?? 0) - (b.sort_order ?? 0) || a.name.localeCompare(b.name));
 }
 
-export async function getBrands(): Promise<Brand[]> {
+export async function getBrands({ publishedOnly = false } = {}): Promise<Brand[]> {
   const supabase = await createClient();
-  const { data } = await supabase.from("brands").select("*").order("name");
+  const { data } = await (publishedOnly
+    ? supabase.from("brands").select("*,products!inner()").eq("products.active", true)
+    : supabase.from("brands").select("*")).order("name");
   return data ?? [];
 }
 

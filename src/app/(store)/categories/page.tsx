@@ -8,7 +8,7 @@ import { isSafeStorefrontUrl } from "@/lib/storefront/validation";
 export const metadata = { title: "Shop by category" };
 
 export default async function CategoriesPage() {
-  const [categories, products] = await Promise.all([getCategories(), getProductsWithImages()]);
+  const [categories, products] = await Promise.all([getCategories({ publishedOnly: true }), getProductsWithImages()]);
   const categoryImages = new Map<string, string>();
 
   for (const product of products) {

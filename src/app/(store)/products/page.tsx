@@ -6,7 +6,7 @@ import { ProductCard } from "@/components/product-card";
 import { StoreIcon } from "@/components/store-icon";
 
 export const revalidate = 60;
-export const metadata: Metadata = { title: "Shop phones & accessories" };
+export const metadata: Metadata = { title: "Shop Apple products & accessories" };
 
 function HiddenFilters({ filters }: { filters: ProductFilters }) {
   return Array.from(catalogueParams({ ...filters, page: undefined }), ([name, value]) => (
@@ -20,7 +20,7 @@ export default async function ProductsPage({ searchParams }: {
   const filters = parseCatalogueFilters(await searchParams);
   const { categorySlug, brandSlug, search, sort, inStock, minPrice, maxPrice, onSale } = filters;
   const [categories, brands, result] = await Promise.all([
-    getCategories(), getBrands(), getProductPage(filters),
+    getCategories({ publishedOnly: true }), getBrands({ publishedOnly: true }), getProductPage(filters),
   ]);
   const { products, page, total, totalPages, saleAvailable } = result;
   const categoryName = categories.find(category => category.slug === categorySlug)?.name;

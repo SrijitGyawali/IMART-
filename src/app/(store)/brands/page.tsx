@@ -8,7 +8,7 @@ export const metadata = { title: "Brands" };
 export default async function BrandsPage({ searchParams }: {
   searchParams: Promise<{ q?: string | string[] }>;
 }) {
-  const [{ q }, brands] = await Promise.all([searchParams, getBrands()]);
+  const [{ q }, brands] = await Promise.all([searchParams, getBrands({ publishedOnly: true })]);
   const term = typeof q === "string" ? q.trim().slice(0, 80) : "";
   const search = term.toLocaleLowerCase();
   const groups = new Map<string, Brand[]>();
