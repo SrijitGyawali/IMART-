@@ -46,7 +46,7 @@ export async function placeOrder(
     if (product.stock < item.quantity) {
       return {
         ok: false,
-        error: `${product.name}: only ${product.stock} in stock`,
+        error: `${product.name} is unavailable in the requested quantity. Please update your cart.`,
       };
     }
     verifiedItems.push({

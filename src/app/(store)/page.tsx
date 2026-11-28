@@ -1,19 +1,21 @@
 import Image from "next/image";
 import Link from "next/link";
-import { getAllProducts, getBrands, getCategories } from "@/lib/queries";
+import { getHomeCollection, getProductsWithImages, getBrands, getCategories } from "@/lib/queries";
 import { getStoreContent } from "@/lib/storefront/content";
 import { isSafeStorefrontUrl } from "@/lib/storefront/validation";
 import { buyingGuides } from "@/lib/storefront/guides";
 import { searchHref } from "@/lib/storefront/navigation";
 import { formatPrice } from "@/lib/format";
+import { ProductCard } from "@/components/product-card";
 import { Collections } from "@/components/storefront/collections";
 import { StoreIcon } from "@/components/store-icon";
 
 export const metadata = { title: "iMart — Your next upgrade starts here", description: "Explore phones, laptops and accessories at iMart. Browse the latest arrivals, compare products and visit our store in Amarpath, Butwal." };
 
 export default async function HomePage() {
-  const [products, categories, brands, banners, articles, reviews] = await Promise.all([
-    getAllProducts(), getCategories(), getBrands(), getStoreContent("banner", { limit: 5 }),
+  const [products, newest, featured, categories, brands, banners, articles, reviews] = await Promise.all([
+    getProductsWithImages(), getHomeCollection(), getHomeCollection(true),
+    getCategories(), getBrands(), getStoreContent("banner", { limit: 5 }),
     getStoreContent("article", { limit: 3 }), getStoreContent("review", { limit: 3 }),
   ]);
   const phones = products.filter(p => /iphone/i.test(p.name));
@@ -23,7 +25,8 @@ export default async function HomePage() {
   const selections = [phone ?? products[0], laptops[0] ?? phones.find(product => product.id !== phone?.id) ?? products[1], accessories[0] ?? products[2]];
   const promos = banners.length ? banners.slice(0, 5).map(b => ({ id: b.id, title: b.title, summary: b.summary, image: b.image_url, href: b.link_url || "/products", eyebrow: String(b.metadata.eyebrow || "Discover iMart"), price: null as number | null })) : selections.filter(Boolean).map((p, index) => ({ id: p.id, title: index === 0 ? "Make every day\na little more Pro." : index === 1 ? "Big ideas.\nMeet your upgrade." : "Small essentials.\nA big difference.", summary: p.name, image: p.images[0] || "/renders/hero-fallback.v2.webp", href: "/products/" + p.slug, eyebrow: ["YOUR NEXT CHAPTER", "WORK. CREATE. REPEAT.", "THE EVERYDAY EDIT"][index], price: p.price as number | null }));
   const quick = ["Charger", "Cable", "Case", "AirPods", "Adapter", "Power bank", "iPad", "Apple Watch"];
-  const featured = products.filter(p => p.featured).slice(0, 10);
+  const featuredCards = (featured.length ? featured : newest).map(product => <ProductCard key={product.id} product={product} />);
+  const newestCards = newest.map(product => <ProductCard key={product.id} product={product} />);
   const guideCards = articles.length ? articles.slice(0, 3).map(a => ({ slug: a.slug, title: a.title, summary: a.summary, image: a.image_url, topic: "The iMart journal" })) : buyingGuides.map((guide, index) => ({ ...guide, image: selections[index]?.images[0] ?? "/renders/hero-fallback.v2.webp" }));
   return <main className="catalogue-home">
     <h1 className="sr-only">iMart — Your next upgrade starts here</h1>
@@ -34,7 +37,7 @@ export default async function HomePage() {
       const image = category.image_url && isSafeStorefrontUrl(category.image_url, "image") ? category.image_url : product?.images[0];
       return <Link href={"/products?category=" + encodeURIComponent(category.slug)} key={category.id}><div className="category-picture">{image ? <Image src={image} alt="" fill unoptimized sizes="(max-width: 600px) 40vw, 180px" /> : <StoreIcon name="grid" width={40} height={40} />}</div><h3>{category.name}</h3><span>Discover more ↗</span></Link>;
     })}</div></section>
-    <section className="store-container featured-section"><div className="section-heading"><div><span className="section-note">Worth a closer look</span><h2>Good tech. Great choices.</h2></div><Link href="/products">Shop all products →</Link></div><Collections featured={featured.length ? featured : products.slice(0, 10)} newest={products.slice(0, 10)} /></section>
+    <section className="store-container featured-section"><div className="section-heading"><div><span className="section-note">Worth a closer look</span><h2>Good tech. Great choices.</h2></div><Link href="/products">Shop all products →</Link></div><Collections featured={featuredCards} newest={newestCards} /></section>
     <section className="store-container local-feature" id="services"><div><span className="section-note">ONLINE CONVENIENCE. LOCAL CONNECTION.</span><h2>A real store.<br />People you can count on.</h2><p>Choosing your next phone? Looking for the right accessory? Drop into iMart in Amarpath, Butwal. Let&apos;s find what works for you.</p><Link className="store-button" href="/locations">Meet us in Butwal <StoreIcon name="arrow" width={17} /></Link></div><div className="local-feature-product">{selections[0] && <Image src={selections[0].images[0] || "/renders/hero-fallback.v2.webp"} alt={selections[0].name} fill unoptimized sizes="(max-width: 650px) 85vw, 460px" />}<span>Chosen by you.<br />Supported by iMart.</span></div></section>
     <section className="store-container service-strip" aria-label="Shopping with iMart">{[{ icon: "shield" as const, title: "Product clarity", text: "Real prices. Clear specifications." }, { icon: "headset" as const, title: "Local support", text: "People to talk to, before and after." }, { icon: "payment" as const, title: "Pay your way", text: "Cash or QR at checkout." }, { icon: "pin" as const, title: "Pickup or delivery", text: "Choose what works for you." }].map(s => <div key={s.title}><StoreIcon name={s.icon} width={27} height={27} /><div><h3>{s.title}</h3><p>{s.text}</p></div></div>)}</section>
     <section className="store-container journal-section"><div className="section-heading"><div><span className="section-note">The iMart journal</span><h2>Know before you buy.</h2></div><Link href="/blogs">All buying guides →</Link></div><div className="journal-grid">{guideCards.map(guide => <Link href={"/blogs/" + guide.slug} key={guide.slug}><div className="journal-image">{guide.image && <Image src={guide.image} alt="" fill unoptimized sizes="(max-width: 650px) 90vw, 380px" />}</div><span>{guide.topic}</span><h3>{guide.title}</h3><p>{guide.summary}</p><strong>Read the guide ↗</strong></Link>)}</div></section>

@@ -2,13 +2,13 @@ import Image from "next/image";
 import Link from "next/link";
 import { ContentPage } from "@/components/storefront/content-page";
 import { StoreIcon } from "@/components/store-icon";
-import { getAllProducts, getCategories } from "@/lib/queries";
+import { getProductsWithImages, getCategories } from "@/lib/queries";
 import { isSafeStorefrontUrl } from "@/lib/storefront/validation";
 
 export const metadata = { title: "Shop by category" };
 
 export default async function CategoriesPage() {
-  const [categories, products] = await Promise.all([getCategories(), getAllProducts()]);
+  const [categories, products] = await Promise.all([getCategories(), getProductsWithImages()]);
   const categoryImages = new Map<string, string>();
 
   for (const product of products) {

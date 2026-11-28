@@ -43,7 +43,8 @@ export default async function ProductDetailPage({ params }: { params: Promise<{ 
     if (typeof value === "string" && value.trim()) specs.set(label, value.trim());
   }
 
-  const cartProduct = { id: product.id, name: product.name, slug: product.slug, price: product.price, images: product.images, stock: product.stock };
+  const inStock = product.stock > 0;
+  const cartProduct = { id: product.id, name: product.name, slug: product.slug, price: product.price, images: product.images };
   const whatsapp = process.env.NEXT_PUBLIC_WHATSAPP_NUMBER;
   const whatsappHref = whatsapp && /^9\d{9}$/.test(whatsapp)
     ? `https://wa.me/977${whatsapp}?text=${encodeURIComponent(`Hi iMart, I have a question about ${product.name}.`)}`
@@ -59,14 +60,14 @@ export default async function ProductDetailPage({ params }: { params: Promise<{ 
       <div className="product-detail-layout">
         <ProductGallery key={product.id} images={product.images} name={product.name} />
         <div className="product-detail-info">
-          <p className={"product-availability " + (product.stock <= 0 ? "unavailable" : "")}>
-            {product.stock <= 0 ? "Out of stock" : product.stock <= 5 ? `Only ${product.stock} left in stock` : "In stock"}
+          <p className={"product-availability " + (inStock ? "" : "unavailable")}>
+            {inStock ? "In stock" : "Out of stock"}
           </p>
           <h1>{product.name}</h1>
           <div className="detail-price"><ProductPrices product={product} /></div>
           {variantOptions.length > 0 && <VariantPicker options={variantOptions} currentColor={product.color ?? ""} currentStorage={product.storage ?? ""} />}
           {product.description && <p className="detail-description">{product.description}</p>}
-          <div className="detail-buy"><AddToCart product={cartProduct} /></div>
+          <div className="detail-buy"><AddToCart product={cartProduct} inStock={inStock} /></div>
           <div className="detail-promises">
             <p><StoreIcon name="truck" /> Home delivery within Butwal</p>
             <p><StoreIcon name="pin" /> <Link href="/locations" className="store-text-link">Pickup in Amarpath, Butwal</Link></p>

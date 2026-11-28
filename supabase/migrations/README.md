@@ -13,6 +13,7 @@ migration runner wired up yet, so this is manual for now.
 | 5 | `05_fix_order_stock.sql` | Makes storefront checkout decrement stock and block overselling (POS already did this from file 4) |
 | 6 | `06_variants_brands.sql` | `products.product_group_id` for colour/storage variants, extra brands + Speakers category, public read access to `brands` for the storefront brand filter |
 | 7 | `07_storefront.sql` | Storefront content, category hierarchy, product pricing and specifications, protected staff roles |
+| 8 | `08_inventory_operations.sql` | Atomic stock adjustments, authoritative checkout price and stock, and audited reseller opening balances |
 
 After running file 3, insert your admin user into `staff_profiles` — see the
 comment at the bottom of that file for the exact statement (you need your

@@ -174,8 +174,23 @@ export async function getAdminProductOptions(): Promise<
   return data ?? [];
 }
 
-export async function getAllProducts(): Promise<PublicProduct[]> {
-  return getProducts();
+export async function getProductsWithImages(): Promise<PublicProduct[]> {
+  const supabase = await createClient();
+  const { rows } = await readPublicProducts(columns =>
+    supabase.from("products").select(columns).eq("active", true).not("images", "eq", "{}")
+      .order("created_at", { ascending: false }).order("id"),
+  );
+  return rows;
+}
+
+export async function getHomeCollection(featured = false): Promise<PublicProduct[]> {
+  const supabase = await createClient();
+  const { rows } = await readPublicProducts(columns => {
+    let query = supabase.from("products").select(columns).eq("active", true);
+    if (featured) query = query.eq("featured", true);
+    return query.order("created_at", { ascending: false }).order("id").limit(10);
+  });
+  return rows;
 }
 
 export async function getProductBySlug(slug: string): Promise<PublicProduct | null> {
@@ -187,12 +202,15 @@ export async function getProductBySlug(slug: string): Promise<PublicProduct | nu
 }
 export async function getPosProducts(): Promise<Product[]> {
   const supabase = await createClient();
-  const { data } = await supabase
-    .from("products")
-    .select("*")
-    .eq("active", true)
-    .order("name");
-  return data ?? [];
+  const products: Product[] = [];
+  const pageSize = 500;
+  for (let offset = 0; ; offset += pageSize) {
+    const { data, error } = await supabase.from("products").select("*")
+      .eq("active", true).order("name").order("id").range(offset, offset + pageSize - 1);
+    if (error) throw new Error("Could not load the POS catalogue");
+    products.push(...data);
+    if (data.length < pageSize) return products;
+  }
 }
 
 export async function getCustomerList(): Promise<Customer[]> {

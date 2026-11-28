@@ -6,6 +6,7 @@ import { createClient, createServiceClient } from "@/lib/supabase/server";
 import { productSchema, supplierSchema, brandSchema } from "@/lib/validation";
 import { randomUUID } from "crypto";
 import { getStorefrontStaff, storefrontAccessMessage, storefrontWriteError } from "./content/staff";
+import { isStorefrontId } from "@/lib/storefront/validation";
 
 async function requireUser() {
   const supabase = await createClient();
@@ -26,7 +27,11 @@ export async function updateOrderStatus(
   orderId: string,
   status: "new" | "confirmed" | "delivered" | "cancelled"
 ) {
-  const supabase = await requireUser();
+  const { supabase, access } = await getStorefrontStaff();
+  if (access !== "allowed") return { ok: false, error: storefrontAccessMessage(access) };
+  if (!isStorefrontId(orderId) || !["new", "confirmed", "delivered", "cancelled"].includes(status)) {
+    return { ok: false, error: "Choose a valid order and status." };
+  }
   const { error } = await supabase
     .from("orders")
     .update({ status })
@@ -191,17 +196,40 @@ export async function adjustProductStock(
   quantityChange: number,
   note: string
 ): Promise<SaveResult> {
-  const supabase = await requireUser();
+  const { supabase, access } = await getStorefrontStaff();
+  if (access !== "allowed") return { ok: false, error: storefrontAccessMessage(access) };
+  if (!isStorefrontId(productId) || !Number.isInteger(quantityChange) || !quantityChange || Math.abs(quantityChange) > 100000 || typeof note !== "string" || !note.trim() || note.trim().length > 240) {
+    return { ok: false, error: "Enter a valid quantity and a reason up to 240 characters." };
+  }
 
   const { error } = await supabase.rpc("adjust_stock", {
     p_product_id: productId,
     p_quantity_change: quantityChange,
-    p_note: note,
+    p_note: note.trim(),
   });
 
   if (error) return { ok: false, error: error.message };
 
   revalidatePath("/admin/products");
+  revalidatePath("/products");
+  revalidatePath("/products/[slug]", "page");
+  revalidatePath("/");
+  return { ok: true };
+}
+
+export async function setProductVisibility(productId: string, active: boolean): Promise<SaveResult> {
+  const { supabase, access } = await getStorefrontStaff();
+  if (access !== "allowed") return { ok: false, error: storefrontAccessMessage(access) };
+  if (!isStorefrontId(productId) || typeof active !== "boolean") return { ok: false, error: "Invalid product selection." };
+
+  let query = supabase.from("products").update({ active }).eq("id", productId);
+  if (active) query = query.gt("price", 0);
+  const { data, error } = await query.select("id").maybeSingle();
+  if (error || !data) return { ok: false, error: active ? "Set a selling price before publishing." : "The listing could not be hidden." };
+  revalidatePath("/admin/products");
+  revalidatePath("/products");
+  revalidatePath("/products/[slug]", "page");
+  revalidatePath("/");
   return { ok: true };
 }
 
