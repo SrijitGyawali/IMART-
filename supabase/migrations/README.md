@@ -14,6 +14,7 @@ migration runner wired up yet, so this is manual for now.
 | 6 | `06_variants_brands.sql` | `products.product_group_id` for colour/storage variants, extra brands + Speakers category, public read access to `brands` for the storefront brand filter |
 | 7 | `07_storefront.sql` | Storefront content, category hierarchy, product pricing and specifications, protected staff roles |
 | 8 | `08_inventory_operations.sql` | Atomic stock adjustments, authoritative checkout price and stock, and audited reseller opening balances |
+| 9 | `09_store_notifications.sql` | Repair requests, staff notification inbox, and durable events for new online orders |
 
 After running file 3, insert your admin user into `staff_profiles` — see the
 comment at the bottom of that file for the exact statement (you need your
@@ -49,3 +50,8 @@ has an active admin or manager profile before testing the editors.
 The app explicitly selects public product fields for storefront responses.
 The legacy products table still has its own grants and row policies. This
 migration does not provide column-level privacy for direct database API calls.
+
+Apply migration 09 before releasing the repair form. Repair requests create
+an inbox entry in the same transaction as the booking. New online orders
+create an entry through a trigger. Existing orders are excluded from the inbox
+backfill so enabling this feature does not send historical alerts.

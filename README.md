@@ -25,6 +25,32 @@ Then run the SQL migrations in `supabase/migrations/` (see that folder's
 README for order) against your Supabase project before using the app —
 nothing in Supabase is provisioned automatically.
 
+## Repair requests and WhatsApp alerts
+
+After applying migration 09, customers can request a repair appointment from
+the homepage. Staff review repair requests and new online orders under
+`/admin/notifications`. A repair request records a preferred date and time.
+Staff call the customer before marking the appointment confirmed.
+
+To enable automatic WhatsApp alerts, configure these server-side variables in
+Vercel or `.env.local`:
+
+- `WHATSAPP_ACCESS_TOKEN` and `WHATSAPP_PHONE_NUMBER_ID` for the Meta
+  WhatsApp Business sender.
+- `WHATSAPP_ALERT_TO` for the opted-in staff recipient, with the country code.
+- `WHATSAPP_ALERT_TEMPLATE` for an approved template with two positional
+  body parameters in this order: event type and reference. Example template
+  body: `iMart received a new {{1}}. Reference {{2}}. Open Admin Notifications for details.`
+- Set `WHATSAPP_ALERT_LANGUAGE` if the approved template uses a language
+  other than `en_US`. Set `WHATSAPP_GRAPH_VERSION` to override the default.
+
+Checkout and repair requests attempt WhatsApp delivery after saving. If
+provider configuration is missing or a message is rejected, the event remains
+in the admin inbox. Staff can send a queued or rejected alert from there once
+the configuration is ready. An unconfirmed attempt is shown separately to
+avoid sending the same alert twice. Alert messages include the event type and
+store reference. Customer contact details remain in the admin panel.
+
 ## Project structure
 
 ```

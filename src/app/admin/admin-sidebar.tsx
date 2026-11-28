@@ -9,8 +9,10 @@ const groups = [
   { label: "Operations", links: [
     { name: "Overview", path: "/admin", icon: "grid" },
     { name: "Orders", path: "/admin/orders", icon: "bag" },
+    { name: "Notifications", path: "/admin/notifications", icon: "bell" },
     { name: "Inventory", path: "/admin/products", icon: "phone" },
     { name: "Sales & POS", path: "/admin/sales", icon: "payment" },
+    { name: "Chat", path: "/admin/chat", icon: "chat" },
   ] },
   { label: "Store management", links: [
     { name: "Suppliers", path: "/admin/suppliers", icon: "truck" },
@@ -20,7 +22,7 @@ const groups = [
   ] },
 ] as const;
 
-export function AdminSidebar() {
+export function AdminSidebar({ unreadNotifications = 0 }: { unreadNotifications?: number }) {
   const pathname = usePathname();
   return <aside className="ops-sidebar print:hidden">
     <Link href="/admin" className="ops-brand" aria-label="iMart operations overview">
@@ -34,6 +36,11 @@ export function AdminSidebar() {
           const current = pathname === link.path || (link.path !== "/admin" && pathname.startsWith(link.path + "/"));
           return <Link href={link.path} key={link.path} aria-current={current ? "page" : undefined}>
             <StoreIcon name={link.icon} width={18} height={18} /><span>{link.name}</span>
+            {link.path === "/admin/notifications" && unreadNotifications > 0 && (
+              <span className="ml-auto rounded-full bg-white/15 px-2 text-xs" aria-label={`${unreadNotifications} unread`}>
+                {unreadNotifications > 99 ? "99+" : unreadNotifications}
+              </span>
+            )}
           </Link>;
         })}
       </div>)}

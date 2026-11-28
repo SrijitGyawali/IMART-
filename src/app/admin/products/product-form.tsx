@@ -4,6 +4,7 @@ import Image from "next/image";
 import { useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { saveProduct, deleteProduct } from "../actions";
+import type { ProductDraft } from "@/lib/admin-chat";
 import type { Brand, Category, Product, Supplier } from "@/lib/types";
 
 function slugify(value: string): string {
@@ -18,6 +19,7 @@ function slugify(value: string): string {
 
 export function ProductForm({
   product,
+  draft,
   returnHref,
   categories,
   brands,
@@ -25,10 +27,11 @@ export function ProductForm({
   allProducts,
 }: {
   product: Product | null;
+  draft?: ProductDraft;
   returnHref: string;
   categories: Category[];
   brands: Brand[];
-  suppliers: Supplier[];
+  suppliers: Pick<Supplier, "id" | "name">[];
   allProducts: Pick<Product, "id" | "name" | "color" | "storage">[];
 }) {
   const router = useRouter();
@@ -39,6 +42,9 @@ export function ProductForm({
   );
   const [slugTouched, setSlugTouched] = useState(!!product);
   const slugRef = useRef<HTMLInputElement>(null);
+  const draftBrand = brands.find(brand => brand.name.toLowerCase() === draft?.brand?.toLowerCase());
+  const draftCategory = categories.find(category => category.name.toLowerCase() === draft?.category?.toLowerCase());
+  const draftSpecs = draft?.specifications?.map(({ label, value }) => [label, value]);
 
   function handleNameChange(e: React.ChangeEvent<HTMLInputElement>) {
     if (!slugTouched && slugRef.current) {
@@ -51,6 +57,7 @@ export function ProductForm({
     setError(null);
     const formData = new FormData(e.currentTarget);
     formData.set("kept_images", JSON.stringify(keptImages));
+    if (draft) formData.delete("active");
 
     startTransition(async () => {
       const result = await saveProduct(product?.id ?? null, formData);
@@ -92,7 +99,7 @@ export function ProductForm({
             id="name"
             name="name"
             required
-            defaultValue={product?.name}
+            defaultValue={product?.name ?? draft?.name}
             onChange={handleNameChange}
             placeholder="iPhone 15 Pro Max 256GB"
             className={inputClass}
@@ -107,7 +114,7 @@ export function ProductForm({
             name="slug"
             required
             ref={slugRef}
-            defaultValue={product?.slug}
+            defaultValue={product?.slug ?? (draft ? slugify(draft.name) : undefined)}
             onChange={() => setSlugTouched(true)}
             pattern="[a-z0-9-]+"
             placeholder="iphone-15-pro-max-256gb"
@@ -128,7 +135,7 @@ export function ProductForm({
             type="number"
             min="0"
             step="0.01"
-            defaultValue={product?.price}
+            defaultValue={product?.price ?? draft?.price}
             placeholder="185000"
             className={inputClass}
           />
@@ -160,7 +167,7 @@ export function ProductForm({
             type="number"
             min="0"
             step="1"
-            defaultValue={1}
+            defaultValue={draft ? draft.stock : 1}
             className={inputClass}
           />
         </div>}
@@ -171,7 +178,7 @@ export function ProductForm({
           <select
             id="category_id"
             name="category_id"
-            defaultValue={product?.category_id ?? ""}
+            defaultValue={product?.category_id ?? draftCategory?.id ?? ""}
             className={inputClass}
           >
             <option value="">— None —</option>
@@ -192,7 +199,7 @@ export function ProductForm({
           <select
             id="brand_id"
             name="brand_id"
-            defaultValue={product?.brand_id ?? ""}
+            defaultValue={product?.brand_id ?? draftBrand?.id ?? ""}
             className={inputClass}
           >
             <option value="">— None —</option>
@@ -210,7 +217,7 @@ export function ProductForm({
           <input
             id="model"
             name="model"
-            defaultValue={product?.model}
+            defaultValue={product?.model ?? draft?.model}
             placeholder="15 Pro Max"
             className={inputClass}
           />
@@ -222,7 +229,7 @@ export function ProductForm({
           <input
             id="color"
             name="color"
-            defaultValue={product?.color}
+            defaultValue={product?.color ?? draft?.color}
             placeholder="Natural Titanium"
             className={inputClass}
           />
@@ -234,7 +241,7 @@ export function ProductForm({
           <input
             id="storage"
             name="storage"
-            defaultValue={product?.storage}
+            defaultValue={product?.storage ?? draft?.storage}
             placeholder="256GB"
             className={inputClass}
           />
@@ -275,7 +282,7 @@ export function ProductForm({
           <input
             id="sku"
             name="sku"
-            defaultValue={product?.sku ?? ""}
+            defaultValue={product?.sku ?? draft?.sku ?? ""}
             placeholder="IPH15PM-256-TIT"
             className={inputClass}
           />
@@ -392,7 +399,7 @@ export function ProductForm({
           id="description"
           name="description"
           rows={5}
-          defaultValue={product?.description}
+          defaultValue={product?.description ?? draft?.description}
           placeholder="Condition, warranty, what's included…"
           className={inputClass}
         />
@@ -409,7 +416,7 @@ export function ProductForm({
           maxLength={12000}
           defaultValue={product?.specifications && Object.keys(product.specifications).length > 0
             ? JSON.stringify(product.specifications, null, 2)
-            : ""}
+            : draftSpecs?.length ? JSON.stringify(Object.fromEntries(draftSpecs), null, 2) : ""}
           placeholder={'{ "Display": "6.1-inch OLED", "Refresh rate": "120 Hz" }'}
           className={inputClass}
         />
@@ -475,7 +482,7 @@ export function ProductForm({
           />
           Featured on homepage
         </label>
-        {!product && <label className="flex items-center gap-2 text-sm">
+        {!product && !draft && <label className="flex items-center gap-2 text-sm">
           <input
             type="checkbox"
             name="active"
@@ -498,7 +505,7 @@ export function ProductForm({
           disabled={pending}
           className="rounded-full bg-accent px-8 py-3 text-sm font-semibold text-white transition hover:opacity-90 disabled:opacity-50"
         >
-          {pending ? "Saving…" : product ? "Save changes" : "Create product"}
+          {pending ? "Saving…" : draft ? "Save draft" : product ? "Save changes" : "Create product"}
         </button>
         {product && (
           <button

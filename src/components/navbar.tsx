@@ -39,7 +39,7 @@ export function Navbar() {
             const current = event.currentTarget;
             nav.current?.querySelectorAll("details[open]").forEach(el => { if (el !== current) el.removeAttribute("open"); });
           }}><summary>{department.name}<StoreIcon name="down" width={13} /></summary><div className="department-menu"><p>Explore {department.name}</p>{department.items.map(([name, term]) => <Link key={name} href={searchHref(term)}>{name}<StoreIcon name="chevron" width={12} /></Link>)}<Link href="/categories" className="department-all">Browse every category →</Link></div></details>)}
-          <Link href="/brands">Brands</Link><Link href="/blogs">Buying guides</Link><Link href="/sale" className="sale-nav">On sale</Link>
+          <Link href="/brands">Brands</Link><Link href="/#book-repair">Book a repair</Link><Link href="/blogs">Buying guides</Link><Link href="/sale" className="sale-nav">On sale</Link>
         </div>
       </nav>
     </header>

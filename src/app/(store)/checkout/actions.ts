@@ -1,9 +1,11 @@
 "use server";
 
+import { after } from "next/server";
 import { createClient } from "@/lib/supabase/server";
 import { isStorefrontId } from "@/lib/storefront/validation";
 import { checkoutSchema } from "@/lib/validation";
 import type { CartItem } from "@/lib/types";
+import { sendWhatsAppNotification } from "@/lib/whatsapp-notifications";
 
 interface PlaceOrderResult {
   ok: boolean;
@@ -80,5 +82,6 @@ export async function placeOrder(
     return { ok: false, error: "Could not place order. Please try again." };
   }
 
+  after(async () => { await sendWhatsAppNotification({ kind: "order", subjectId: orderId }); });
   return { ok: true, orderId };
 }
