@@ -7,6 +7,7 @@ import { productSchema, supplierSchema, brandSchema } from "@/lib/validation";
 import { randomUUID } from "crypto";
 import { getStorefrontStaff, storefrontAccessMessage, storefrontWriteError } from "./content/staff";
 import { isStorefrontId } from "@/lib/storefront/validation";
+import { normalizeSelection, type BulkResult } from "@/lib/admin-selection";
 
 async function requireUser() {
   const supabase = await createClient();
@@ -215,20 +216,27 @@ export async function adjustProductStock(
   return { ok: true };
 }
 
-export async function setProductVisibility(productId: string, active: boolean): Promise<SaveResult> {
+export async function setProductsVisibility(productIds: string[], active: boolean): Promise<BulkResult> {
   const { supabase, access } = await getStorefrontStaff();
   if (access !== "allowed") return { ok: false, error: storefrontAccessMessage(access) };
-  if (!isStorefrontId(productId) || typeof active !== "boolean") return { ok: false, error: "Invalid product selection." };
+  const ids = normalizeSelection(productIds, isStorefrontId);
+  if (!ids || typeof active !== "boolean") return { ok: false, error: "Select between 1 and 50 products." };
 
-  let query = supabase.from("products").update({ active }).eq("id", productId);
+  let query = supabase.from("products").update({ active }).in("id", ids).eq("active", !active);
   if (active) query = query.gt("price", 0);
-  const { data, error } = await query.select("id").maybeSingle();
-  if (error || !data) return { ok: false, error: active ? "Set a selling price before publishing." : "The listing could not be hidden." };
+  const { data, error } = await query.select("id");
+  if (error) return { ok: false, error: storefrontWriteError(error.code, "Could not update the selected listings.") };
   revalidatePath("/admin/products");
   revalidatePath("/products");
   revalidatePath("/products/[slug]", "page");
   revalidatePath("/");
-  return { ok: true };
+  return { ok: true, changed: data.length };
+}
+
+export async function setProductVisibility(productId: string, active: boolean): Promise<SaveResult> {
+  const result = await setProductsVisibility([productId], active);
+  if (!result.ok || result.changed) return result;
+  return { ok: false, error: active ? "Set a selling price before publishing, or refresh if the listing is already published." : "Refresh the page to check the listing’s visibility." };
 }
 
 export async function saveSupplier(
@@ -301,16 +309,22 @@ export async function saveBrand(
   return { ok: true };
 }
 
-export async function deleteBrand(brandId: string): Promise<SaveResult> {
-  const supabase = await requireUser();
+export async function deleteBrands(brandIds: string[]): Promise<BulkResult> {
+  const { supabase, access } = await getStorefrontStaff();
+  if (access !== "allowed") return { ok: false, error: storefrontAccessMessage(access) };
+  const ids = normalizeSelection(brandIds, isStorefrontId);
+  if (!ids) return { ok: false, error: "Select between 1 and 50 brands." };
 
-  const { error } = await supabase.from("brands").delete().eq("id", brandId);
-  if (error) return { ok: false, error: error.message };
+  const { data, error } = await supabase.from("brands").delete().in("id", ids).select("id");
+  if (error) return { ok: false, error: storefrontWriteError(error.code, "Could not remove the selected brands.") };
 
   revalidatePath("/admin/brands");
   revalidatePath("/admin/products");
+  revalidatePath("/brands");
   revalidatePath("/products");
-  return { ok: true };
+  revalidatePath("/products/[slug]", "page");
+  revalidatePath("/");
+  return { ok: true, changed: data.length };
 }
 
 export async function deleteSupplier(supplierId: string): Promise<SaveResult> {

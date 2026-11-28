@@ -1,12 +1,11 @@
-import Image from "next/image";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { StoreIcon } from "@/components/store-icon";
 import { inventoryBrandFilter, inventoryBrands, inventoryHref, inventoryPath, parseInventoryFilters } from "@/lib/admin-inventory";
-import { formatPrice } from "@/lib/format";
 import { isStorefrontId } from "@/lib/storefront/validation";
 import { createClient } from "@/lib/supabase/server";
 import type { Product } from "@/lib/types";
+import { InventoryTable } from "./inventory-table";
 
 export const dynamic = "force-dynamic";
 
@@ -15,12 +14,6 @@ type ProductRow = Pick<Product, "id" | "name" | "images" | "sku" | "barcode" | "
   brand: { name: string } | null;
   source_brand: string | null;
 };
-
-function StockBadge({ stock, minimum }: { stock: number; minimum: number }) {
-  if (stock <= 0) return <span className="ops-status" data-tone="danger">Out of stock</span>;
-  if (stock <= minimum) return <span className="ops-status" data-tone="warning">{stock} · Low stock</span>;
-  return <span className="tabular-nums">{stock}</span>;
-}
 
 async function readSourceBrands(supabase: Awaited<ReturnType<typeof createClient>>) {
   const names = new Set<string>();
@@ -127,46 +120,21 @@ export default async function AdminProductsPage({ searchParams }: {
           <p role="alert" className="ops-empty p-4 text-sm">Products could not be loaded.{" "}
             <Link href={inventoryHref(filters, 1)} className="underline">Return to the first page</Link>
           </p>
-        ) : products.length === 0 ? (
-          <p className="ops-empty p-4 text-sm">
-            {hasFilters ? "No products match your filters." : "No products on this page."}
-            {page > 1 && <> <Link href={inventoryHref(filters, 1)} className="underline">Return to the first page</Link></>}
-          </p>
         ) : (
-          <table className="ops-table">
-            <thead><tr>
-              <th scope="col">Product</th><th scope="col">SKU / Barcode</th><th scope="col">Price</th>
-              <th scope="col">Stock</th><th scope="col">Listing</th>
-            </tr></thead>
-            <tbody>
-              {products.map(row => (
-                <tr key={row.id}>
-                  <td>
-                    <Link href={`${inventoryPath}/${row.id}/edit${returnQuery}`} prefetch={false} className="ops-identity flex items-center gap-3 font-semibold">
-                      <span className="relative grid size-10 shrink-0 place-items-center overflow-hidden rounded-md bg-neutral-100">
-                        {row.images[0] ? <Image src={row.images[0]} alt="" fill sizes="40px" className="object-contain p-0.5" /> : <StoreIcon name="bag" className="text-neutral-400" />}
-                      </span>
-                      <span>
-                        {row.name}
-                        {(row.brand?.name || row.source_brand) && (
-                          <span className="block text-xs font-normal text-neutral-600">{row.brand?.name || row.source_brand}</span>
-                        )}
-                      </span>
-                    </Link>
-                  </td>
-                  <td className="text-neutral-600">{row.sku || row.barcode || "—"}</td>
-                  <td className="whitespace-nowrap tabular-nums">{formatPrice(row.price)}</td>
-                  <td><StockBadge stock={row.stock} minimum={row.min_stock ?? 2} /></td>
-                  <td>
-                    <div className="flex flex-wrap gap-1.5">
-                      <span className="ops-status" data-tone={row.active ? "success" : "neutral"}>{row.active ? "Published" : "Hidden"}</span>
-                      {row.featured && <span className="ops-status" data-tone="neutral">Featured</span>}
-                    </div>
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
+          <InventoryTable key={returnQuery} returnQuery={returnQuery}
+            products={products.map(({ images, brand, source_brand, ...row }) => ({
+              ...row,
+              brand: brand?.name || source_brand,
+              cover: images[0] ?? null,
+              sku: row.sku ?? null,
+              barcode: row.barcode ?? null,
+              min_stock: row.min_stock ?? 2,
+            }))}
+            empty={<p className="ops-empty p-4 text-sm">
+              {hasFilters ? "No products match your filters." : "No products on this page."}
+              {page > 1 && <> <Link href={inventoryHref(filters, 1)} className="underline">Return to the first page</Link></>}
+            </p>}
+          />
         )}
         {!error && products.length > 0 && (
           <nav className="ops-table-footer flex flex-wrap items-center gap-3 px-4 py-3 text-sm" aria-label="Product pages">
