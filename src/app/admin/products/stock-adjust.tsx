@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation";
 import { adjustProductStock, setProductVisibility } from "../actions";
 
 const maxStock = 2147483647;
-const reasonLimit = 250;
+const reasonLimit = 240;
 type Feedback = { text: string; error?: boolean };
 
 export function StockAdjust({ productId, stock }: { productId: string; stock: number }) {

@@ -60,7 +60,7 @@ export async function saveProduct(
     price: formData.get("price"),
     compare_at_price: formData.get("compare_at_price") ?? "",
     specifications: formData.get("specifications") ?? "",
-    stock: formData.get("stock"),
+    stock: productId ? 0 : formData.get("stock"),
     description: formData.get("description") ?? "",
     category_id: formData.get("category_id") ?? "",
     featured: formData.get("featured") === "on",
@@ -145,11 +145,9 @@ export async function saveProduct(
     price: parsed.data.price,
     compare_at_price: parsed.data.compare_at_price,
     specifications: parsed.data.specifications,
-    stock: parsed.data.stock,
     description: parsed.data.description,
     category_id: parsed.data.category_id || null,
     featured: parsed.data.featured,
-    active: parsed.data.active,
     images,
     brand_id: parsed.data.brand_id || null,
     model: parsed.data.model,
@@ -168,7 +166,7 @@ export async function saveProduct(
 
   const mutation = productId
     ? service.from("products").update(row).eq("id", productId)
-    : service.from("products").insert(row);
+    : service.from("products").insert({ ...row, stock: parsed.data.stock, active: parsed.data.active });
   const { data: saved, error } = await mutation.select("id").maybeSingle();
 
   if (error) {

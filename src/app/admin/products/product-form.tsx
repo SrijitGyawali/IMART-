@@ -18,12 +18,14 @@ function slugify(value: string): string {
 
 export function ProductForm({
   product,
+  returnHref,
   categories,
   brands,
   suppliers,
   allProducts,
 }: {
   product: Product | null;
+  returnHref: string;
   categories: Category[];
   brands: Brand[];
   suppliers: Supplier[];
@@ -53,7 +55,7 @@ export function ProductForm({
     startTransition(async () => {
       const result = await saveProduct(product?.id ?? null, formData);
       if (result.ok) {
-        router.push("/admin/products");
+        router.push(returnHref);
         router.refresh();
       } else {
         setError(result.error ?? "Save failed");
@@ -68,7 +70,7 @@ export function ProductForm({
     startTransition(async () => {
       const result = await deleteProduct(product.id);
       if (result.ok) {
-        router.push("/admin/products");
+        router.push(returnHref);
         router.refresh();
       } else {
         setError(result.error ?? "Delete failed");
@@ -147,9 +149,9 @@ export function ProductForm({
           />
           <p className="mt-1 text-xs text-muted">Optional previous price. Must be higher than the selling price.</p>
         </div>
-        <div>
+        {!product && <div>
           <label htmlFor="stock" className="mb-1.5 block text-sm">
-            Stock
+            Opening stock
           </label>
           <input
             id="stock"
@@ -158,10 +160,10 @@ export function ProductForm({
             type="number"
             min="0"
             step="1"
-            defaultValue={product?.stock ?? 1}
+            defaultValue={1}
             className={inputClass}
           />
-        </div>
+        </div>}
         <div>
           <label htmlFor="category_id" className="mb-1.5 block text-sm">
             Category
@@ -473,15 +475,15 @@ export function ProductForm({
           />
           Featured on homepage
         </label>
-        <label className="flex items-center gap-2 text-sm">
+        {!product && <label className="flex items-center gap-2 text-sm">
           <input
             type="checkbox"
             name="active"
-            defaultChecked={product?.active ?? true}
+            defaultChecked
             className="h-4 w-4 accent-[#0071E3]"
           />
           Visible in store
-        </label>
+        </label>}
       </div>
 
       {error && (
