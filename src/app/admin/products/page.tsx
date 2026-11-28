@@ -7,14 +7,33 @@ import { StockAdjust } from "./stock-adjust";
 
 export const dynamic = "force-dynamic";
 
-export default async function AdminProductsPage() {
-  const supabase = await createClient();
-  const { data } = await supabase
-    .from("products")
-    .select("*")
-    .order("created_at", { ascending: false });
+const pageSize = 50;
 
-  const products = (data ?? []) as Product[];
+export default async function AdminProductsPage({ searchParams }: {
+  searchParams: Promise<{ q?: string; page?: string; status?: string }>;
+}) {
+  const params = await searchParams;
+  const term = typeof params.q === "string" ? params.q.trim().slice(0, 100) : "";
+  const status = params.status === "draft" || params.status === "active" ? params.status : "";
+  const desiredPage = Number(params.page);
+  const page = Number.isSafeInteger(desiredPage) ? Math.min(10000, Math.max(1, desiredPage)) : 1;
+  const supabase = await createClient();
+  let query = supabase
+    .from("products")
+    .select("id,name,slug,images,sku,barcode,price,stock,min_stock,active,featured", { count: "exact" })
+    .order("created_at", { ascending: false }).order("id");
+  if (term) query = query.ilike("name", `%${term.replace(/[%_\\]/g, "\\$&")}%`);
+  if (status) query = query.eq("active", status === "active");
+  const { data, count, error } = await query.range((page - 1) * pageSize, page * pageSize - 1);
+  const totalPages = Math.max(1, Math.ceil((count ?? 0) / pageSize));
+  function pageHref(next: number) {
+    const filters = new URLSearchParams({ page: String(next) });
+    if (term) filters.set("q", term);
+    if (status) filters.set("status", status);
+    return `/admin/products?${filters}`;
+  }
+
+  const products: Pick<Product, "id" | "name" | "slug" | "images" | "sku" | "barcode" | "price" | "stock" | "min_stock" | "active" | "featured">[] = data ?? [];
 
   return (
     <main className="mx-auto w-full max-w-6xl flex-1 px-4 pt-8">
@@ -27,10 +46,21 @@ export default async function AdminProductsPage() {
           + New product
         </Link>
       </div>
+      <form className="mt-5 flex flex-wrap items-end gap-3" action="/admin/products">
+        <label className="grid gap-1 text-sm">Search products
+          <input className="rounded-md border border-border px-3 py-2" name="q" defaultValue={term} maxLength={100} type="search" />
+        </label>
+        <label className="grid gap-1 text-sm">Visibility
+          <select className="rounded-md border border-border px-3 py-2" name="status" defaultValue={status}>
+            <option value="">All products</option><option value="active">Published</option><option value="draft">Drafts</option>
+          </select>
+        </label>
+        <button className="rounded-md bg-accent px-4 py-2 text-sm font-semibold text-white" type="submit">Apply filters</button>
+      </form>
 
-      {products.length === 0 ? (
+      {error ? <p role="alert" className="mt-6 text-sm">Products could not be loaded. <Link href={pageHref(1)} className="text-accent">Return to the first page.</Link></p> : products.length === 0 ? (
         <p className="mt-16 text-center text-sm text-muted">
-          No products yet. Add your first one.
+          No products match this view.
         </p>
       ) : (
         <div className="mt-6 overflow-x-auto rounded-2xl border border-border">
@@ -131,6 +161,11 @@ export default async function AdminProductsPage() {
           </table>
         </div>
       )}
+      {!error && <nav className="my-6 flex flex-wrap items-center gap-4 text-sm" aria-label="Product pages">
+        {page > 1 && <Link className="text-accent" href={pageHref(page - 1)}>Previous</Link>}
+        <span>Page {page} of {totalPages} · {count ?? 0} products</span>
+        {page < totalPages && <Link className="text-accent" href={pageHref(page + 1)}>Next</Link>}
+      </nav>}
     </main>
   );
 }

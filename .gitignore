@@ -12,6 +12,7 @@
 
 # testing
 /coverage
+/catalogue-reference/
 
 # next.js
 /.next/
