@@ -1,5 +1,5 @@
 import { createServiceClient } from "@/lib/supabase/server";
-import { whatsappPayload, type NotificationKind, type WhatsAppState } from "@/lib/store-notifications";
+import { notificationReference, whatsappPayload, type NotificationKind, type WhatsAppState } from "@/lib/store-notifications";
 
 function whatsappConfig() {
   const token = process.env.WHATSAPP_ACCESS_TOKEN?.trim();
@@ -13,16 +13,55 @@ function whatsappConfig() {
   return { token, phoneNumberId, recipient, template, language, version };
 }
 
+function callMeBotConfig() {
+  const phone = process.env.CALLMEBOT_PHONE?.trim().replace(/^\+/, "");
+  const apiKey = process.env.CALLMEBOT_API_KEY?.trim();
+  if (!phone || !/^[1-9]\d{7,14}$/.test(phone) || !apiKey) return null;
+  return { phone, apiKey };
+}
+
+function alertText(event: { kind: NotificationKind; reference: number }) {
+  const site = process.env.NEXT_PUBLIC_SITE_URL?.trim().replace(/\/$/, "");
+  const what = event.kind === "order" ? "New online order" : "New repair booking";
+  return `iMart: ${what} ${notificationReference(event.kind, event.reference)}.` +
+    (site ? ` ${site}/admin/notifications` : " Open Admin > Notifications for details.");
+}
+
+async function deliver(event: { kind: NotificationKind; reference: number }): Promise<{ state: WhatsAppState; messageId: string | null }> {
+  const callMeBot = callMeBotConfig();
+  if (callMeBot) {
+    const url = `https://api.callmebot.com/whatsapp.php?phone=${callMeBot.phone}` +
+      `&text=${encodeURIComponent(alertText(event))}&apikey=${encodeURIComponent(callMeBot.apiKey)}`;
+    const response = await fetch(url, { signal: AbortSignal.timeout(15000) });
+    const body = await response.text();
+    if (response.ok && !/error|invalid|not activated/i.test(body)) return { state: "accepted", messageId: null };
+    return { state: "failed", messageId: null };
+  }
+  const settings = whatsappConfig();
+  if (!settings) return { state: "failed", messageId: null };
+  const response = await fetch(`https://graph.facebook.com/${settings.version}/${settings.phoneNumberId}/messages`, {
+    method: "POST",
+    headers: { Authorization: `Bearer ${settings.token}`, "Content-Type": "application/json" },
+    body: JSON.stringify(whatsappPayload(settings, event)),
+    signal: AbortSignal.timeout(8000),
+  });
+  if (response.ok) {
+    const result = await response.json();
+    if (typeof result.messages?.[0]?.id === "string") return { state: "accepted", messageId: result.messages[0].id };
+    return { state: "uncertain", messageId: null };
+  }
+  return { state: response.status < 500 ? "failed" : "uncertain", messageId: null };
+}
+
 export function whatsappAlertsConfigured() {
-  return Boolean(whatsappConfig());
+  return Boolean(callMeBotConfig() || whatsappConfig());
 }
 
 export async function sendWhatsAppNotification(
   event: { kind: NotificationKind; subjectId: string } | { id: string },
   retry = false,
 ): Promise<WhatsAppState | "disabled" | "skipped"> {
-  const settings = whatsappConfig();
-  if (!settings) return "disabled";
+  if (!whatsappAlertsConfigured()) return "disabled";
   try {
     const db = createServiceClient();
     let claim = db.from("store_notifications")
@@ -41,23 +80,9 @@ export async function sendWhatsAppNotification(
     let state: WhatsAppState = "uncertain";
     let messageId: string | null = null;
     try {
-      const response = await fetch(`https://graph.facebook.com/${settings.version}/${settings.phoneNumberId}/messages`, {
-        method: "POST",
-        headers: { Authorization: `Bearer ${settings.token}`, "Content-Type": "application/json" },
-        body: JSON.stringify(whatsappPayload(settings, data)),
-        signal: AbortSignal.timeout(8000),
-      });
-      if (response.ok) {
-        const result = await response.json();
-        if (typeof result.messages?.[0]?.id === "string") {
-          messageId = result.messages[0].id;
-          state = "accepted";
-        }
-      } else if (response.status >= 400 && response.status < 500) {
-        state = "failed";
-      }
+      ({ state, messageId } = await deliver(data));
     } catch {
-      // The provider may have received a request that did not return a response.
+      state = "uncertain";
     }
     const saved = await db.from("store_notifications")
       .update({ whatsapp_state: state, whatsapp_message_id: messageId })
