@@ -5,6 +5,7 @@ import { redirect } from "next/navigation";
 import { createClient, createServiceClient } from "@/lib/supabase/server";
 import { productSchema, supplierSchema, brandSchema } from "@/lib/validation";
 import { randomUUID } from "crypto";
+import { getStorefrontStaff, storefrontAccessMessage, storefrontWriteError } from "./content/staff";
 
 async function requireUser() {
   const supabase = await createClient();
@@ -45,13 +46,15 @@ export async function saveProduct(
   productId: string | null,
   formData: FormData
 ): Promise<SaveResult> {
-  await requireUser();
-  const service = await createServiceClient();
+  const { access } = await getStorefrontStaff();
+  if (access !== "allowed") return { ok: false, error: storefrontAccessMessage(access) };
 
   const parsed = productSchema.safeParse({
     name: formData.get("name"),
     slug: formData.get("slug"),
     price: formData.get("price"),
+    compare_at_price: formData.get("compare_at_price") ?? "",
+    specifications: formData.get("specifications") ?? "",
     stock: formData.get("stock"),
     description: formData.get("description") ?? "",
     category_id: formData.get("category_id") ?? "",
@@ -79,6 +82,7 @@ export async function saveProduct(
     };
   }
 
+  const service = createServiceClient();
   let productGroupId: string | null = null;
   if (parsed.data.variant_of) {
     const { data: target } = await service
@@ -134,6 +138,8 @@ export async function saveProduct(
     name: parsed.data.name,
     slug: parsed.data.slug,
     price: parsed.data.price,
+    compare_at_price: parsed.data.compare_at_price,
+    specifications: parsed.data.specifications,
     stock: parsed.data.stock,
     description: parsed.data.description,
     category_id: parsed.data.category_id || null,
@@ -155,9 +161,10 @@ export async function saveProduct(
     ...(productGroupId ? { product_group_id: productGroupId } : {}),
   };
 
-  const { error } = productId
-    ? await service.from("products").update(row).eq("id", productId)
-    : await service.from("products").insert(row);
+  const mutation = productId
+    ? service.from("products").update(row).eq("id", productId)
+    : service.from("products").insert(row);
+  const { data: saved, error } = await mutation.select("id").maybeSingle();
 
   if (error) {
     if (error.code === "23505") {
@@ -168,11 +175,13 @@ export async function saveProduct(
           : "Slug";
       return { ok: false, error: `That ${field} is already in use` };
     }
-    return { ok: false, error: error.message };
+    return { ok: false, error: storefrontWriteError(error.code, "Could not save the product. Try again.") };
   }
+  if (!saved) return { ok: false, error: "The product could not be found." };
 
   revalidatePath("/admin/products");
   revalidatePath("/products");
+  revalidatePath("/products/[slug]", "page");
   revalidatePath("/");
   return { ok: true };
 }
@@ -289,8 +298,9 @@ export async function deleteSupplier(supplierId: string): Promise<SaveResult> {
 }
 
 export async function deleteProduct(productId: string): Promise<SaveResult> {
-  await requireUser();
-  const service = await createServiceClient();
+  const { access } = await getStorefrontStaff();
+  if (access !== "allowed") return { ok: false, error: storefrontAccessMessage(access) };
+  const service = createServiceClient();
 
   const { error } = await service.from("products").delete().eq("id", productId);
   if (error) return { ok: false, error: error.message };

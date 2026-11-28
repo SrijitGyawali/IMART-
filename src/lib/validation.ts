@@ -34,10 +34,61 @@ export const adminLoginSchema = z.object({
 
 export type AdminLoginInput = z.infer<typeof adminLoginSchema>;
 
+const compareAtPriceSchema = z
+  .string()
+  .trim()
+  .regex(/^\d{1,8}(?:\.\d{1,2})?$/, "Enter a valid comparison price up to Rs. 99,999,999.99")
+  .or(z.literal(""))
+  .optional()
+  .transform(value => value ? Number(value) : null);
+
+const specificationSchema = z
+  .string()
+  .max(12000, "Specifications are too long")
+  .optional()
+  .transform((value, ctx): Record<string, string> => {
+    if (!value?.trim()) return {};
+    const fail = (message: string) => {
+      ctx.addIssue({ code: "custom", message });
+      return z.NEVER;
+    };
+    let json: unknown;
+    try {
+      json = JSON.parse(value);
+    } catch {
+      return fail("Specifications must be a valid JSON object");
+    }
+    if (!json || typeof json !== "object" || Array.isArray(json)) {
+      return fail("Specifications must be a JSON object of text pairs");
+    }
+    const entries = Object.entries(json);
+    if (entries.length > 40) return fail("Enter at most 40 specifications");
+    const normalized = new Map<string, string>();
+    for (const [key, val] of entries) {
+      const label = key.trim();
+      if (!label || label.length > 80 || label.includes("\0") || ["__proto__", "constructor", "prototype"].includes(label)) {
+        return fail("Each specification needs a valid label up to 80 characters");
+      }
+      if (normalized.has(label)) return fail("Specification labels must be unique");
+      if (typeof val !== "string" || !val.trim() || val.length > 300 || val.includes("\0")) {
+        return fail("Each specification needs a text value up to 300 characters");
+      }
+      normalized.set(label, val.trim());
+    }
+    const specifications = Object.fromEntries(normalized);
+    const jsonbSpacing = normalized.size + Math.max(0, normalized.size - 1);
+    if (new TextEncoder().encode(JSON.stringify(specifications)).length + jsonbSpacing > 12000) {
+      return fail("Specifications are too long");
+    }
+    return specifications;
+  });
+
 export const productSchema = z.object({
   name: z.string().min(1, "Name is required"),
   slug: z.string().min(1, "Slug is required").regex(/^[a-z0-9-]+$/, "Slug must be lowercase letters, numbers, and hyphens only"),
   price: z.coerce.number().min(0, "Price must be non-negative"),
+  compare_at_price: compareAtPriceSchema,
+  specifications: specificationSchema,
   stock: z.coerce.number().int().min(0, "Stock must be non-negative"),
   description: z.string().optional().default(""),
   category_id: z.string().uuid().optional().or(z.literal("")),
@@ -56,7 +107,10 @@ export const productSchema = z.object({
   warranty_months: z.coerce.number().int().min(0).optional().default(0),
   imei_tracked: z.coerce.boolean().optional().default(false),
   variant_of: z.string().uuid().optional().or(z.literal("")),
-});
+}).refine(
+  product => product.compare_at_price === null || product.compare_at_price > product.price,
+  { path: ["compare_at_price"], message: "Comparison price must be higher than the selling price" },
+);
 
 export type ProductInput = z.infer<typeof productSchema>;
 

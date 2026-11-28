@@ -24,8 +24,8 @@ export default async function AdminLayout({
   return (
     <div className="flex min-h-screen flex-col">
       <header className="sticky top-0 z-50 border-b border-border bg-bg/80 backdrop-blur-xl print:hidden">
-        <nav className="mx-auto flex h-14 max-w-6xl items-center justify-between px-4">
-          <div className="flex items-center gap-6">
+        <nav className="mx-auto flex min-h-14 max-w-6xl flex-wrap items-center justify-between gap-x-6 gap-y-2 px-4 py-2">
+          <div className="flex flex-wrap items-center gap-x-5 gap-y-2">
             <Link href="/admin/orders" className="text-lg font-semibold">
               iMart <span className="text-sm font-normal text-muted">admin</span>
             </Link>
@@ -58,6 +58,12 @@ export default async function AdminLayout({
               className="text-sm text-muted transition hover:text-text"
             >
               Brands
+            </Link>
+            <Link href="/admin/categories" className="text-sm text-muted transition hover:text-text">
+              Categories
+            </Link>
+            <Link href="/admin/content" className="text-sm text-muted transition hover:text-text">
+              Content
             </Link>
           </div>
           <div className="flex items-center gap-4">

@@ -1,10 +1,12 @@
 import { createClient } from "@/lib/supabase/server";
-import type { Brand, Category, Customer, Product, Sale, SaleItem, Supplier } from "@/lib/types";
+import { CATALOGUE_PAGE_SIZE, MAX_CATALOGUE_PAGE, type ProductFilters } from "@/lib/catalogue-filters";
+import type { Brand, Category, Customer, Product, PublicProduct, Sale, SaleItem, Supplier } from "@/lib/types";
 
 export async function getCategories(): Promise<Category[]> {
   const supabase = await createClient();
   const { data } = await supabase.from("categories").select("*").order("name");
-  return data ?? [];
+  const categories: Category[] = data ?? [];
+  return categories.sort((a, b) => (a.sort_order ?? 0) - (b.sort_order ?? 0) || a.name.localeCompare(b.name));
 }
 
 export async function getBrands(): Promise<Brand[]> {
@@ -19,76 +21,147 @@ export async function getSuppliers(): Promise<Supplier[]> {
   return data ?? [];
 }
 
-export interface ProductFilters {
-  categorySlug?: string;
-  brandSlug?: string;
-  search?: string;
-  sort?: string;
-  inStock?: boolean;
+export type { ProductFilters } from "@/lib/catalogue-filters";
+
+export const PUBLIC_PRODUCT_COLUMNS = "id,name,slug,price,description,category_id,images,stock,featured,active,created_at,brand_id,model,color,storage,ram,warranty_months,product_group_id";
+const MERCHANDISING_PRODUCT_COLUMNS = `${PUBLIC_PRODUCT_COLUMNS},compare_at_price,specifications,on_sale`;
+
+type ProductQueryError = { code: string; message: string };
+type ProductQueryResult = {
+  rows: PublicProduct[];
+  total: number;
+  saleAvailable: boolean;
+};
+
+function missingMerchandisingField(error: ProductQueryError | null) {
+  return error && (error.code === "42703" || error.code === "PGRST204")
+    && /\b(compare_at_price|specifications|on_sale)\b/.test(error.message);
 }
 
-export async function getProducts(
-  filtersOrCategorySlug?: string | ProductFilters
-): Promise<Product[]> {
+function missingVariantGroup(error: ProductQueryError | null) {
+  return error && (error.code === "42703" || error.code === "PGRST204")
+    && /\bproduct_group_id\b/.test(error.message);
+}
+
+async function readPublicProducts(
+  read: (columns: string) => PromiseLike<{ data: unknown; error: ProductQueryError | null; count: number | null }>,
+  saleOnly = false,
+): Promise<ProductQueryResult> {
+  let includeVariantGroup = true;
+  async function readCompatible(columns: string) {
+    const withoutGroup = columns.replace(",product_group_id", "");
+    if (!includeVariantGroup) return read(withoutGroup);
+    const result = await read(columns);
+    if (!missingVariantGroup(result.error)) return result;
+    includeVariantGroup = false;
+    return read(withoutGroup);
+  }
+
+  let result = await readCompatible(MERCHANDISING_PRODUCT_COLUMNS);
+  const saleAvailable = !missingMerchandisingField(result.error);
+  if (!saleAvailable && saleOnly) return { rows: [], total: 0, saleAvailable };
+  if (!saleAvailable) result = await readCompatible(PUBLIC_PRODUCT_COLUMNS);
+
+  if (result.error) {
+    console.error("Storefront product query failed", result.error.code);
+    throw new Error("Could not load products");
+  }
+  const rows = (result.data ?? []) as PublicProduct[];
+  return { rows, total: result.count ?? rows.length, saleAvailable };
+}
+
+async function getFilteredProducts(
+  filters: ProductFilters,
+  options: { offset?: number; pageSize?: number } = {},
+) {
   const supabase = await createClient();
-  const filters: ProductFilters =
-    typeof filtersOrCategorySlug === "string"
-      ? { categorySlug: filtersOrCategorySlug }
-      : (filtersOrCategorySlug ?? {});
+  return readPublicProducts(columns => {
+    const categoryJoin = filters.categorySlug ? "categories!inner(slug)" : "";
+    const brandJoin = filters.brandSlug ? "brands!inner(slug)" : "";
+    const select = [columns, categoryJoin, brandJoin].filter(Boolean).join(", ");
+    let query = supabase.from("products")
+      .select(select, options.pageSize ? { count: "exact" } : undefined)
+      .eq("active", true);
 
-  const categoryJoin = filters.categorySlug ? "categories!inner(slug)" : "";
-  const brandJoin = filters.brandSlug ? "brands!inner(slug)" : "";
-  const select = ["*", categoryJoin, brandJoin].filter(Boolean).join(", ");
+    if (filters.sort === "price-low") query = query.order("price", { ascending: true });
+    else if (filters.sort === "price-high") query = query.order("price", { ascending: false });
+    else if (filters.sort === "name") query = query.order("name");
+    else query = query.order("created_at", { ascending: false });
+    query = query.order("id");
 
-  let query = supabase
-    .from("products")
-    .select(select)
-    .eq("active", true);
+    if (filters.inStock) query = query.gt("stock", 0);
+    if (filters.minPrice !== undefined) query = query.gte("price", filters.minPrice);
+    if (filters.maxPrice !== undefined) query = query.lte("price", filters.maxPrice);
+    if (filters.onSale) query = query.eq("on_sale", true);
+    if (filters.categorySlug) query = query.eq("categories.slug", filters.categorySlug);
+    if (filters.brandSlug) query = query.eq("brands.slug", filters.brandSlug);
 
-  if (filters.sort === "price-low") query = query.order("price", { ascending: true });
-  else if (filters.sort === "price-high") query = query.order("price", { ascending: false });
-  else if (filters.sort === "name") query = query.order("name");
-  else query = query.order("created_at", { ascending: false });
-  if (filters.inStock) query = query.gt("stock", 0);
-
-  if (filters.categorySlug) {
-    query = query.eq("categories.slug", filters.categorySlug);
-  }
-  if (filters.brandSlug) {
-    query = query.eq("brands.slug", filters.brandSlug);
-  }
-  if (filters.search) {
-    const term = filters.search.trim().slice(0, 80);
+    const term = filters.search?.trim().slice(0, 80);
     if (term) {
       const pattern = JSON.stringify(`%${term.replace(/[%_\\]/g, "\\$&")}%`);
-      query = query.or(
-        `name.ilike.${pattern},model.ilike.${pattern},description.ilike.${pattern}`
-      );
+      query = query.or(`name.ilike.${pattern},model.ilike.${pattern},description.ilike.${pattern}`);
     }
-  }
+    if (options.pageSize) {
+      const offset = options.offset ?? 0;
+      query = query.range(offset, offset + options.pageSize - 1);
+    }
+    return query;
+  }, filters.onSale);
+}
 
-  const { data } = await query;
-  return (data ?? []) as unknown as Product[];
+export async function getProducts(filtersOrCategorySlug?: string | ProductFilters): Promise<PublicProduct[]> {
+  const filters = typeof filtersOrCategorySlug === "string"
+    ? { categorySlug: filtersOrCategorySlug }
+    : (filtersOrCategorySlug ?? {});
+  return (await getFilteredProducts(filters)).rows;
+}
+
+export async function getProductPage(filters: ProductFilters) {
+  const requestedPage = Number.isSafeInteger(filters.page)
+    ? Math.min(MAX_CATALOGUE_PAGE, Math.max(1, filters.page ?? 1))
+    : 1;
+  // Count the first page before sending an arbitrary offset. PostgREST returns
+  // a range error if a requested page starts beyond the filtered row count.
+  let result = await getFilteredProducts(filters, { pageSize: CATALOGUE_PAGE_SIZE });
+  const totalPages = Math.min(MAX_CATALOGUE_PAGE, Math.max(1, Math.ceil(result.total / CATALOGUE_PAGE_SIZE)));
+  const page = Math.min(requestedPage, totalPages);
+  if (page > 1) {
+    result = await getFilteredProducts(filters, {
+      pageSize: CATALOGUE_PAGE_SIZE,
+      offset: (page - 1) * CATALOGUE_PAGE_SIZE,
+    });
+  }
+  return { products: result.rows, total: result.total, page, totalPages, saleAvailable: result.saleAvailable };
 }
 
 export async function getProductGroupSiblings(
   groupId: string,
-  excludeId?: string
-): Promise<Product[]> {
+  excludeId?: string,
+): Promise<PublicProduct[]> {
   const supabase = await createClient();
-  let query = supabase
-    .from("products")
-    .select("*")
-    .eq("product_group_id", groupId)
-    .eq("active", true)
-    .order("price");
-
-  if (excludeId) query = query.neq("id", excludeId);
-
-  const { data } = await query;
-  return data ?? [];
+  const { rows } = await readPublicProducts(columns => {
+    let query = supabase.from("products").select(columns)
+      .eq("product_group_id", groupId).eq("active", true).order("price").order("id");
+    if (excludeId) query = query.neq("id", excludeId);
+    return query;
+  });
+  return rows;
 }
 
+export async function getRelatedProducts(product: PublicProduct): Promise<PublicProduct[]> {
+  if (!product.category_id && !product.brand_id) return [];
+  const supabase = await createClient();
+  const { rows } = await readPublicProducts(columns => {
+    let query = supabase.from("products").select(columns).eq("active", true).neq("id", product.id);
+    if (product.category_id) query = query.eq("category_id", product.category_id);
+    else if (product.brand_id) query = query.eq("brand_id", product.brand_id);
+    if (product.product_group_id) {
+      query = query.or(`product_group_id.is.null,product_group_id.neq.${product.product_group_id}`);
+    }
+    return query.order("created_at", { ascending: false }).order("id").limit(4);
+  });
+  return rows;
+}
 export async function getAdminProductOptions(): Promise<
   Pick<Product, "id" | "name" | "color" | "storage">[]
 > {
@@ -101,27 +174,17 @@ export async function getAdminProductOptions(): Promise<
   return data ?? [];
 }
 
-export async function getAllProducts(): Promise<Product[]> {
-  const supabase = await createClient();
-  const { data } = await supabase
-    .from("products")
-    .select("*")
-    .eq("active", true)
-    .order("created_at", { ascending: false });
-  return data ?? [];
+export async function getAllProducts(): Promise<PublicProduct[]> {
+  return getProducts();
 }
 
-export async function getProductBySlug(slug: string): Promise<Product | null> {
+export async function getProductBySlug(slug: string): Promise<PublicProduct | null> {
   const supabase = await createClient();
-  const { data } = await supabase
-    .from("products")
-    .select("*")
-    .eq("slug", slug)
-    .eq("active", true)
-    .single();
-  return data;
+  const { rows } = await readPublicProducts(columns =>
+    supabase.from("products").select(columns).eq("slug", slug).eq("active", true).limit(1),
+  );
+  return rows[0] ?? null;
 }
-
 export async function getPosProducts(): Promise<Product[]> {
   const supabase = await createClient();
   const { data } = await supabase

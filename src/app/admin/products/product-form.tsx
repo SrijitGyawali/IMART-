@@ -125,11 +125,27 @@ export function ProductForm({
             required
             type="number"
             min="0"
-            step="1"
+            step="0.01"
             defaultValue={product?.price}
             placeholder="185000"
             className={inputClass}
           />
+        </div>
+        <div>
+          <label htmlFor="compare_at_price" className="mb-1.5 block text-sm">
+            Comparison price (Rs.)
+          </label>
+          <input
+            id="compare_at_price"
+            name="compare_at_price"
+            type="number"
+            min="0"
+            max="99999999.99"
+            step="0.01"
+            defaultValue={product?.compare_at_price ?? ""}
+            className={inputClass}
+          />
+          <p className="mt-1 text-xs text-muted">Optional previous price. Must be higher than the selling price.</p>
         </div>
         <div>
           <label htmlFor="stock" className="mb-1.5 block text-sm">
@@ -378,6 +394,24 @@ export function ProductForm({
           placeholder="Condition, warranty, what's included…"
           className={inputClass}
         />
+      </div>
+
+      <div>
+        <label htmlFor="specifications" className="mb-1.5 block text-sm">
+          Specifications
+        </label>
+        <textarea
+          id="specifications"
+          name="specifications"
+          rows={5}
+          maxLength={12000}
+          defaultValue={product?.specifications && Object.keys(product.specifications).length > 0
+            ? JSON.stringify(product.specifications, null, 2)
+            : ""}
+          placeholder={'{ "Display": "6.1-inch OLED", "Refresh rate": "120 Hz" }'}
+          className={inputClass}
+        />
+        <p className="mt-1 text-xs text-muted">Optional JSON object with text labels and values.</p>
       </div>
 
       {keptImages.length > 0 && (

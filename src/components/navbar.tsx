@@ -1,43 +1,48 @@
 "use client";
-
 import Link from "next/link";
-import { usePathname } from "next/navigation";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { useCart } from "@/components/cart-provider";
-import type { Category } from "@/lib/types";
+import { departments, searchHref, whatsappUrl } from "@/lib/storefront/navigation";
 import { StoreIcon } from "./store-icon";
 import { StoreSearch } from "./store-search";
 
-export function Navbar({ categories }: { categories: Category[] }) {
+export function Navbar() {
   const { count, hydrated } = useCart();
   const [menuOpen, setMenuOpen] = useState(false);
-  const whatsapp = process.env.NEXT_PUBLIC_WHATSAPP_NUMBER ?? "";
-  const onLanding = usePathname() === "/";
-
-  return (
-    <>
-      {!onLanding && <div className="store-topbar"><div className="store-container"><span>Your neighbourhood tech store. Now online.</span><div><Link href="/#visit">Amarpath, Butwal</Link><span className="topbar-divider" /><Link href="/#help">Shopping help</Link></div></div></div>}
-      <header className="store-header" data-landing={onLanding ? "" : undefined}>
-        <div className="store-container store-header-main">
-          <Link href="/" className="store-logo" aria-label="iMart home">i<span>Mart</span><i /></Link>
-          <StoreSearch />
-          <div className="header-actions">
-            {whatsapp && <a className="header-help" href={"https://wa.me/977" + whatsapp} target="_blank" rel="noopener noreferrer"><StoreIcon name="headset" width={26} height={26} /><span><small>Need a hand?</small><strong>Talk to us</strong></span></a>}
-            <Link href="/cart" className="header-cart" aria-label={"Shopping bag" + (hydrated ? ", " + count + " items" : "")}><StoreIcon name="bag" width={25} height={25} /><span className="cart-label">My bag</span><span className="cart-count">{hydrated ? count : 0}</span></Link>
-            <button className="mobile-menu-toggle" aria-expanded={menuOpen} aria-controls="store-navigation" aria-label={menuOpen ? "Close navigation" : "Open navigation"} onClick={() => setMenuOpen(!menuOpen)}><StoreIcon name={menuOpen ? "close" : "menu"} /></button>
-          </div>
+  const nav = useRef<HTMLElement>(null);
+  const toggle = useRef<HTMLButtonElement>(null);
+  const contact = whatsappUrl(process.env.NEXT_PUBLIC_WHATSAPP_NUMBER);
+  const closeMenus = () => {
+    nav.current?.querySelectorAll("details[open]").forEach(el => el.removeAttribute("open"));
+    setMenuOpen(false);
+  };
+  return <>
+    <div className="store-topbar"><div className="store-container"><span>Your next upgrade. Your neighbourhood store.</span><div><Link href="/categories">What we sell</Link><Link href="/locations">Our store</Link><Link href="/emi-calculator">EMI calculator</Link></div></div></div>
+    <header className="store-header">
+      <div className="store-container store-header-main">
+        <Link href="/" className="store-logo" aria-label="iMart home">i<span>Mart</span><span className="logo-caption">TECH. MADE PERSONAL.</span></Link>
+        <StoreSearch />
+        <div className="header-actions">
+          <Link className="header-help" href="/contact"><StoreIcon name="headset" width={25} /><span><small>Here to help</small><strong>Talk to iMart</strong></span></Link>
+          <Link href="/cart" className="header-cart" aria-label={"Shopping bag" + (hydrated ? ", " + count + " items" : "")}><StoreIcon name="bag" width={25} /><span className="cart-count">{hydrated ? count : 0}</span></Link>
+          <button ref={toggle} className="mobile-menu-toggle" aria-expanded={menuOpen} aria-controls="store-navigation" aria-label={menuOpen ? "Close navigation" : "Open navigation"} onClick={() => { if (menuOpen) closeMenus(); else setMenuOpen(true); }}><StoreIcon name={menuOpen ? "close" : "menu"} /></button>
         </div>
-        <nav id="store-navigation" aria-label="Main navigation" className={"store-navigation " + (menuOpen ? "is-open" : "")} onClick={() => setMenuOpen(false)}>
-          <div className="store-container">
-            <Link className="browse-all" href="/products"><StoreIcon name="grid" width={17} /> All products</Link>
-            <Link href="/products?category=iphone">iPhone</Link>
-            <Link href="/products?q=MacBook">MacBook</Link>
-            {categories.filter(c => c.slug !== "iphone").map(category => <Link key={category.id} href={"/products?category=" + category.slug}>{category.name}</Link>)}
-            <Link href="/#services">Repairs & support</Link>
-            <Link href="/#visit" className="nav-visit"><StoreIcon name="pin" width={16} /> Visit our store</Link>
-          </div>
-        </nav>
-      </header>
-    </>
-  );
+      </div>
+      <nav ref={nav} id="store-navigation" aria-label="Main navigation" className={"store-navigation " + (menuOpen ? "is-open" : "")}
+        onKeyDown={event => { if (event.key === "Escape") { const details = (event.target as HTMLElement).closest("details"); closeMenus(); if (menuOpen) toggle.current?.focus(); else details?.querySelector("summary")?.focus(); } }}
+        onBlur={event => { if (!event.currentTarget.contains(event.relatedTarget) && event.relatedTarget !== toggle.current) closeMenus(); }}
+        onClick={event => { if ((event.target as HTMLElement).closest("a")) closeMenus(); }}>
+        <div className="store-container">
+          <Link href="/products" className="browse-all"><StoreIcon name="grid" width={17} /> All products</Link>
+          {departments.map(department => <details className="department" key={department.name} onToggle={event => {
+            if (!event.currentTarget.open) return;
+            const current = event.currentTarget;
+            nav.current?.querySelectorAll("details[open]").forEach(el => { if (el !== current) el.removeAttribute("open"); });
+          }}><summary>{department.name}<StoreIcon name="down" width={13} /></summary><div className="department-menu"><p>Explore {department.name}</p>{department.items.map(([name, term]) => <Link key={name} href={searchHref(term)}>{name}<StoreIcon name="chevron" width={12} /></Link>)}<Link href="/categories" className="department-all">Browse every category →</Link></div></details>)}
+          <Link href="/brands">Brands</Link><Link href="/blogs">Buying guides</Link><Link href="/sale" className="sale-nav">On sale</Link>
+        </div>
+      </nav>
+    </header>
+    {contact && <a className="contact-float" href={contact} target="_blank" rel="noopener noreferrer" aria-label="Chat with iMart on WhatsApp"><StoreIcon name="headset" width={21} /><span>Chat with us</span></a>}
+  </>;
 }

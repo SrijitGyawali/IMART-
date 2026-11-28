@@ -2,9 +2,12 @@ export interface Category {
   id: string;
   name: string;
   slug: string;
+  parent_id?: string | null;
+  image_url?: string | null;
+  sort_order?: number;
 }
 
-export interface Product {
+export interface PublicProduct {
   id: string;
   name: string;
   slug: string;
@@ -21,14 +24,19 @@ export interface Product {
   color?: string;
   storage?: string;
   ram?: string;
+  warranty_months?: number;
+  product_group_id?: string | null;
+  compare_at_price?: number | null;
+  specifications?: Record<string, string>;
+}
+
+export interface Product extends PublicProduct {
   sku?: string | null;
   barcode?: string | null;
   purchase_price?: number;
   min_stock?: number;
   supplier_id?: string | null;
-  warranty_months?: number;
   imei_tracked?: boolean;
-  product_group_id?: string | null;
 }
 
 export interface Brand {
