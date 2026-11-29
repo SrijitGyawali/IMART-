@@ -74,7 +74,7 @@ export function BrandForm({ brand }: { brand: Brand | null }) {
           ref={slugRef}
           defaultValue={brand?.slug}
           onChange={() => setSlugTouched(true)}
-          pattern="[a-z0-9-]+"
+          pattern="[a-z0-9]+(-[a-z0-9]+)*"
           placeholder="anker"
           className={inputClass}
         />

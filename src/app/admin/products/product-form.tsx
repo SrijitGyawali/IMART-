@@ -7,6 +7,28 @@ import { saveProduct, deleteProduct } from "../actions";
 import type { ProductDraft } from "@/lib/admin-chat";
 import type { Brand, Category, Product, Supplier } from "@/lib/types";
 
+const MAX_IMAGE_SIDE = 1600;
+const MAX_UPLOAD_BYTES = 3.8 * 1024 * 1024;
+
+async function shrinkImage(file: File): Promise<File> {
+  if (!file.type.startsWith("image/") || file.type === "image/gif" || file.type === "image/svg+xml") return file;
+  let bitmap: ImageBitmap;
+  try {
+    bitmap = await createImageBitmap(file);
+  } catch {
+    throw new Error(`${file.name} can't be read by this browser. Save it as JPG or PNG and try again.`);
+  }
+  const scale = Math.min(1, MAX_IMAGE_SIDE / Math.max(bitmap.width, bitmap.height));
+  const canvas = document.createElement("canvas");
+  canvas.width = Math.round(bitmap.width * scale);
+  canvas.height = Math.round(bitmap.height * scale);
+  canvas.getContext("2d")?.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
+  bitmap.close();
+  const blob = await new Promise<Blob | null>(resolve => canvas.toBlob(resolve, "image/webp", 0.85));
+  if (!blob || blob.size >= file.size) return file;
+  return new File([blob], file.name.replace(/\.[^.]+$/, "") + ".webp", { type: "image/webp" });
+}
+
 function slugify(value: string): string {
   return value
     .toLowerCase()
@@ -60,6 +82,19 @@ export function ProductForm({
     if (draft) formData.delete("active");
 
     startTransition(async () => {
+      const files = formData.getAll("new_images").filter((f): f is File => f instanceof File && f.size > 0);
+      formData.delete("new_images");
+      try {
+        for (const file of files) formData.append("new_images", await shrinkImage(file));
+      } catch (err) {
+        setError(err instanceof Error ? err.message : "An image couldn't be prepared.");
+        return;
+      }
+      const uploadBytes = formData.getAll("new_images").reduce((sum, f) => sum + (f instanceof File ? f.size : 0), 0);
+      if (uploadBytes > MAX_UPLOAD_BYTES) {
+        setError("These images are too large to upload together. Add fewer images at a time.");
+        return;
+      }
       const result = await saveProduct(product?.id ?? null, formData);
       if (result.ok) {
         router.push(returnHref);
@@ -116,7 +151,7 @@ export function ProductForm({
             ref={slugRef}
             defaultValue={product?.slug ?? (draft ? slugify(draft.name) : undefined)}
             onChange={() => setSlugTouched(true)}
-            pattern="[a-z0-9-]+"
+            pattern="[a-z0-9]+(-[a-z0-9]+)*"
             placeholder="iphone-15-pro-max-256gb"
             className={inputClass}
           />
@@ -463,12 +498,12 @@ export function ProductForm({
           id="new_images"
           name="new_images"
           type="file"
-          accept="image/*"
+          accept="image/jpeg,image/png,image/webp"
           multiple
           className="w-full rounded-xl border border-dashed border-border bg-surface px-4 py-6 text-sm text-muted file:mr-4 file:rounded-full file:border-0 file:bg-accent file:px-4 file:py-1.5 file:text-sm file:font-semibold file:text-white"
         />
         <p className="mt-1 text-xs text-muted">
-          JPG/PNG, up to 5 MB each. First image is the cover.
+          JPG, PNG or WebP. Large photos are resized automatically. First image is the cover.
         </p>
       </div>
 
