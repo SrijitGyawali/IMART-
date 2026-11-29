@@ -33,7 +33,7 @@ export default async function ProductDetailPage({ params }: { params: Promise<{ 
     getStoreContent("review", { productId: product.id, limit: 12 }).catch(() => []),
   ]);
   const variantOptions = siblings.length
-    ? [product, ...siblings].map(item => ({ slug: item.slug, color: item.color ?? "", storage: item.storage ?? "" }))
+    ? [product, ...siblings].map(item => ({ slug: item.slug, color: item.color ?? "", storage: item.storage ?? "", model: item.model ?? "" }))
     : [];
   const specs = new Map<string, string>();
   for (const [label, value] of [
@@ -69,7 +69,7 @@ export default async function ProductDetailPage({ params }: { params: Promise<{ 
           </p>
           <h1>{product.name}</h1>
           <div className="detail-price"><ProductPrices product={product} /></div>
-          {variantOptions.length > 0 && <VariantPicker options={variantOptions} currentColor={product.color ?? ""} currentStorage={product.storage ?? ""} />}
+          {variantOptions.length > 0 && <VariantPicker options={variantOptions} currentColor={product.color ?? ""} currentStorage={product.storage ?? ""} currentModel={product.model ?? ""} />}
           {product.description && <p className="detail-description">{product.description}</p>}
           <div className="detail-buy"><AddToCart product={cartProduct} inStock={inStock} /></div>
           <div className="detail-promises">

@@ -1,12 +1,20 @@
 "use client";
 
 import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { IPHONE_MODELS } from "@/lib/iphone-models";
 
 interface VariantOption {
   slug: string;
   color: string;
   storage: string;
+  model?: string;
 }
+
+const modelOrder = (model: string) => {
+  const index = (IPHONE_MODELS as readonly string[]).indexOf(model);
+  return index === -1 ? -1 : index;
+};
 
 const COLOR_SWATCHES: Record<string, string> = {
   black: "#1d1d1f",
@@ -35,11 +43,16 @@ export function VariantPicker({
   options,
   currentColor,
   currentStorage,
+  currentModel = "",
 }: {
   options: VariantOption[];
   currentColor: string;
   currentStorage: string;
+  currentModel?: string;
 }) {
+  const router = useRouter();
+  const models = Array.from(new Set(options.map((o) => o.model ?? "").filter(Boolean)))
+    .sort((a, b) => modelOrder(b) - modelOrder(a) || a.localeCompare(b));
   const colors = Array.from(new Set(options.map((o) => o.color).filter(Boolean)));
   const storages = Array.from(new Set(options.map((o) => o.storage).filter(Boolean)));
 
@@ -53,6 +66,24 @@ export function VariantPicker({
 
   return (
     <div className="space-y-5">
+      {models.length > 1 && (
+        <div>
+          <label htmlFor="variant-model" className="mb-2 block text-sm font-semibold">
+            iPhone model <span className="font-normal text-muted">— {models.length} models available</span>
+          </label>
+          <select
+            id="variant-model"
+            value={currentModel}
+            onChange={(e) => {
+              const slug = options.find((o) => o.model === e.target.value)?.slug;
+              if (slug) router.push(`/products/${slug}`);
+            }}
+            className="w-full max-w-sm rounded-lg border border-border bg-white px-3 py-2.5 text-sm font-medium outline-none focus:border-accent"
+          >
+            {models.map((model) => <option key={model} value={model}>{model}</option>)}
+          </select>
+        </div>
+      )}
       {colors.length > 1 && (
         <div>
           <p className="mb-2 text-sm font-semibold">

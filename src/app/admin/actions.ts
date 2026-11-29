@@ -7,6 +7,7 @@ import { productSchema, supplierSchema, brandSchema } from "@/lib/validation";
 import { randomUUID } from "crypto";
 import { getStorefrontStaff, storefrontAccessMessage, storefrontWriteError } from "./content/staff";
 import { isStorefrontId } from "@/lib/storefront/validation";
+import { isIphoneModel, listingName, modelCode, modelSlug } from "@/lib/iphone-models";
 import { normalizeSelection, type BulkResult } from "@/lib/admin-selection";
 
 async function requireUser() {
@@ -164,6 +165,41 @@ export async function saveProduct(
     imei_tracked: parsed.data.imei_tracked,
     ...(productGroupId ? { product_group_id: productGroupId } : {}),
   };
+
+  let fitModels: string[] = [];
+  try {
+    const raw: unknown = JSON.parse((formData.get("fit_models") as string) || "[]");
+    fitModels = Array.isArray(raw) ? [...new Set(raw.filter(isIphoneModel))].slice(0, 80) : [];
+  } catch {
+    fitModels = [];
+  }
+  if (!productId && fitModels.length > 0) {
+    const groupId = randomUUID();
+    const rows = fitModels.map(model => ({
+      ...row,
+      name: listingName(parsed.data.name, model),
+      slug: `${parsed.data.slug}-${modelSlug(model)}`,
+      model,
+      sku: parsed.data.sku ? `${parsed.data.sku}-${modelCode(model)}` : null,
+      barcode: null,
+      product_group_id: groupId,
+      stock: parsed.data.stock,
+      active: parsed.data.active,
+    }));
+    const { error: bulkError } = await service.from("products").insert(rows);
+    if (bulkError) {
+      if (bulkError.code === "23505") {
+        return { ok: false, error: bulkError.message.includes("sku")
+          ? "One of the generated SKUs is already in use. Change the SKU and try again."
+          : "A listing with one of these web addresses already exists. Change the slug and try again." };
+      }
+      return { ok: false, error: storefrontWriteError(bulkError.code, "Could not create the listings. Try again.") };
+    }
+    revalidatePath("/admin/products");
+    revalidatePath("/products");
+    revalidatePath("/");
+    return { ok: true };
+  }
 
   const mutation = productId
     ? service.from("products").update(row).eq("id", productId)

@@ -4,6 +4,7 @@ import Image from "next/image";
 import { useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { saveProduct, deleteProduct } from "../actions";
+import { FitModelsPicker } from "./fit-models-picker";
 import type { ProductDraft } from "@/lib/admin-chat";
 import type { Brand, Category, Product, Supplier } from "@/lib/types";
 
@@ -157,6 +158,7 @@ export function ProductForm({
           />
         </div>
       </div>
+      {!product && <FitModelsPicker />}
 
       <div className="grid gap-5 sm:grid-cols-3">
         <div>
