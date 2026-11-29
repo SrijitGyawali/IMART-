@@ -14,7 +14,7 @@ export const metadata: Metadata = {
     template: "%s | iMart",
   },
   description:
-    "iMart in Amarpath, Butwal: genuine iPhones, Mac, accessories and repairs. Home delivery in Butwal or pickup from our store.",
+    "Think Apple. Think iMart. iMart in Amarpath, Butwal: genuine iPhones, Mac, accessories and repairs. Home delivery in Butwal or pickup from our store.",
   metadataBase: new URL("https://imart.vercel.app"),
 };
 

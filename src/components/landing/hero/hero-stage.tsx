@@ -28,7 +28,7 @@ export function HeroStage({ hero, whatsapp }: { hero: HeroData | null; whatsapp:
           <div className="hero-device-slot">
             <span className="hero-device-caption" aria-hidden="true">Designed to stand out.</span>
             {hero && <HeroPoster finishes={hero.finishes} alt={`${hero.name} displaying iMart's Hello, Butwal welcome screen`} />}
-            <span className="hero-device-location" aria-hidden="true">Made personal.<br />Right here in Butwal.</span>
+            <span className="hero-device-location" aria-hidden="true">Think Apple. Think iMart.<br />Right here in Butwal.</span>
           </div>
           {hero && hero.finishes.length > 0 && <FinishPicker finishes={hero.finishes} />}
           <div className="hero-purchase">
