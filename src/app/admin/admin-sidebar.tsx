@@ -13,6 +13,7 @@ const groups = [
     { name: "Notifications", path: "/admin/notifications", icon: "bell" },
     { name: "Inventory", path: "/admin/products", icon: "phone" },
     { name: "Sales & POS", path: "/admin/sales", icon: "payment" },
+    { name: "Repairs", path: "/admin/repairs", icon: "headset" },
     { name: "Chat", path: "/admin/chat", icon: "chat" },
   ] },
   { label: "Store management", links: [

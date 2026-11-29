@@ -151,8 +151,8 @@ export interface Repair {
   problem_description: string;
   technician_id: string | null;
   technician_name: string;
-  repair_cost: number;
-  advance_paid: number;
+  service_charge: number;
+  amount_paid: number;
   status: RepairStatus;
   date_received: string;
   delivery_date: string | null;

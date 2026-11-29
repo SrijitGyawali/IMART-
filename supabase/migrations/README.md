@@ -15,6 +15,7 @@ migration runner wired up yet, so this is manual for now.
 | 7 | `07_storefront.sql` | Storefront content, category hierarchy, product pricing and specifications, protected staff roles |
 | 8 | `08_inventory_operations.sql` | Atomic stock adjustments, authoritative checkout price and stock, and audited reseller opening balances |
 | 9 | `09_store_notifications.sql` | Repair requests, staff notification inbox, and durable events for new online orders |
+| 10 | `10_repair_jobs.sql` | Walk-in repair records: device, repair types, repair charge, parts cost and sale price, payment status and method, `save_repair()` RPC |
 
 After running file 3, insert your admin user into `staff_profiles` — see the
 comment at the bottom of that file for the exact statement (you need your
