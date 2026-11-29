@@ -15,7 +15,8 @@ export const metadata: Metadata = {
   },
   description:
     "Think Apple. Think iMart. iMart in Amarpath, Butwal: genuine iPhones, Mac, accessories and repairs. Home delivery in Butwal or pickup from our store.",
-  metadataBase: new URL("https://imart.vercel.app"),
+  metadataBase: new URL("https://www.shreeimart.com"),
+  verification: { google: "QRN1sytvkSud0knz7KO1unVRtyguP5eMZv4J6JVvgao" },
 };
 
 export default function RootLayout({
