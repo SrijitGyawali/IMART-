@@ -5,6 +5,8 @@
 .store-topbar a:hover,.store-footer a:hover{text-decoration:underline}
 .store-header-main{display:grid;grid-template-columns:1fr minmax(220px,520px) 1fr;gap:26px;height:79px}
 .store-logo{position:relative;padding-bottom:11px;color:#801f38;width:max-content}
+.store-logo .logo-mark{display:block;height:38px;width:auto}
+@media (max-width:760px){.store-logo .logo-mark{height:32px}}
 .store-logo .logo-caption{position:absolute;bottom:0;left:0;font-size:7px;white-space:nowrap;letter-spacing:.15em;color:var(--muted)}
 .header-actions{justify-self:end}
 .store-search{border-radius:28px;background:#f6f3f5;border-color:var(--border)}

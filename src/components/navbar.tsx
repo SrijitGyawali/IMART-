@@ -1,4 +1,5 @@
 "use client";
+import Image from "next/image";
 import Link from "next/link";
 import { useRef, useState } from "react";
 import { useCart } from "@/components/cart-provider";
@@ -20,7 +21,7 @@ export function Navbar() {
     <div className="store-topbar"><div className="store-container"><span>Your next upgrade. Your neighbourhood store.</span><div><Link href="/categories">What we sell</Link><Link href="/locations">Our store</Link><Link href="/emi-calculator">EMI calculator</Link></div></div></div>
     <header className="store-header">
       <div className="store-container store-header-main">
-        <Link href="/" className="store-logo" aria-label="iMart home">i<span>Mart</span><span className="logo-caption">TECH. MADE PERSONAL.</span></Link>
+        <Link href="/" className="store-logo" aria-label="iMart home"><Image src="/brand/imart-wordmark.png" alt="iMart" width={483} height={160} className="logo-mark" priority={true} /><span className="logo-caption">TECH. MADE PERSONAL.</span></Link>
         <StoreSearch />
         <div className="header-actions">
           <Link className="header-help" href="/contact"><StoreIcon name="headset" width={25} /><span><small>Here to help</small><strong>Talk to iMart</strong></span></Link>
