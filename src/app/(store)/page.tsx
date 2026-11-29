@@ -12,6 +12,8 @@ import { StoreIcon } from "@/components/store-icon";
 import { nepalDate } from "@/lib/store-notifications";
 import { RepairBooking } from "./repairs/booking";
 
+export const revalidate = 60;
+
 export const metadata = { title: "iMart — Apple products in Butwal", description: "Shop iPhone, Mac, iPad, Apple Watch, AirPods and Apple accessories at iMart in Amarpath, Butwal." };
 
 export default async function HomePage() {

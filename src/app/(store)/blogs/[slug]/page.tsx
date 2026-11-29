@@ -7,6 +7,12 @@ import { getStoreContentBySlug } from "@/lib/storefront/content";
 import { buyingGuides } from "@/lib/storefront/guides";
 import { searchHref } from "@/lib/storefront/navigation";
 
+export const revalidate = 60;
+
+export async function generateStaticParams() {
+  return [];
+}
+
 type GuidePageProps = { params: Promise<{ slug: string }> };
 
 const getGuide = cache(async (slug: string) =>

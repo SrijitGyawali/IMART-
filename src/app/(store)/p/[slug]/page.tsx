@@ -5,6 +5,12 @@ import { cache } from "react";
 import { ContentBody, ContentPage } from "@/components/storefront/content-page";
 import { getStoreContentBySlug } from "@/lib/storefront/content";
 
+export const revalidate = 60;
+
+export async function generateStaticParams() {
+  return [];
+}
+
 type InformationPageProps = { params: Promise<{ slug: string }> };
 
 const defaultPages = new Map<string, { title: string; summary: string; body: string; image_url?: string }>([

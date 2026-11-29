@@ -26,6 +26,17 @@ export async function createClient() {
   );
 }
 
+let publicClient: ReturnType<typeof createSupabaseClient> | null = null;
+
+export function createPublicClient() {
+  publicClient ??= createSupabaseClient(
+    process.env.NEXT_PUBLIC_SUPABASE_URL!,
+    process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!,
+    { auth: { autoRefreshToken: false, persistSession: false } },
+  );
+  return publicClient;
+}
+
 export function createServiceClient() {
   return createSupabaseClient(
     process.env.NEXT_PUBLIC_SUPABASE_URL!,

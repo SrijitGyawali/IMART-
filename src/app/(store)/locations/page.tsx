@@ -3,6 +3,8 @@ import Link from "next/link";
 import { ContentBody, ContentPage } from "@/components/storefront/content-page";
 import { getStoreContent } from "@/lib/storefront/content";
 
+export const revalidate = 60;
+
 export const metadata = { title: "Store locations" };
 
 export default async function LocationsPage() {

@@ -1,9 +1,9 @@
-import { createClient } from "@/lib/supabase/server";
+import { createClient, createPublicClient } from "@/lib/supabase/server";
 import { CATALOGUE_PAGE_SIZE, MAX_CATALOGUE_PAGE, type ProductFilters } from "@/lib/catalogue-filters";
 import type { Brand, Category, Customer, Product, PublicProduct, Sale, SaleItem, Supplier } from "@/lib/types";
 
 export async function getCategories({ publishedOnly = false } = {}): Promise<Category[]> {
-  const supabase = await createClient();
+  const supabase = publishedOnly ? createPublicClient() : await createClient();
   const { data } = await (publishedOnly
     ? supabase.from("categories").select("*,products!inner()").eq("products.active", true)
     : supabase.from("categories").select("*")).order("name");
@@ -12,7 +12,7 @@ export async function getCategories({ publishedOnly = false } = {}): Promise<Cat
 }
 
 export async function getBrands({ publishedOnly = false } = {}): Promise<Brand[]> {
-  const supabase = await createClient();
+  const supabase = publishedOnly ? createPublicClient() : await createClient();
   const { data } = await (publishedOnly
     ? supabase.from("brands").select("*,products!inner()").eq("products.active", true)
     : supabase.from("brands").select("*")).order("name");
@@ -78,7 +78,7 @@ async function getFilteredProducts(
   filters: ProductFilters,
   options: { offset?: number; pageSize?: number } = {},
 ) {
-  const supabase = await createClient();
+  const supabase = createPublicClient();
   return readPublicProducts(columns => {
     const categoryJoin = filters.categorySlug ? "categories!inner(slug)" : "";
     const brandJoin = filters.brandSlug ? "brands!inner(slug)" : "";
@@ -142,7 +142,7 @@ export async function getProductGroupSiblings(
   groupId: string,
   excludeId?: string,
 ): Promise<PublicProduct[]> {
-  const supabase = await createClient();
+  const supabase = createPublicClient();
   const { rows } = await readPublicProducts(columns => {
     let query = supabase.from("products").select(columns)
       .eq("product_group_id", groupId).eq("active", true).order("price").order("id");
@@ -154,7 +154,7 @@ export async function getProductGroupSiblings(
 
 export async function getRelatedProducts(product: PublicProduct): Promise<PublicProduct[]> {
   if (!product.category_id && !product.brand_id) return [];
-  const supabase = await createClient();
+  const supabase = createPublicClient();
   const { rows } = await readPublicProducts(columns => {
     let query = supabase.from("products").select(columns).eq("active", true).neq("id", product.id);
     if (product.category_id) query = query.eq("category_id", product.category_id);
@@ -179,7 +179,7 @@ export async function getAdminProductOptions(): Promise<
 }
 
 export async function getProductsWithImages(): Promise<PublicProduct[]> {
-  const supabase = await createClient();
+  const supabase = createPublicClient();
   const { rows } = await readPublicProducts(columns =>
     supabase.from("products").select(columns).eq("active", true).not("images", "eq", "{}")
       .order("created_at", { ascending: false }).order("id"),
@@ -188,7 +188,7 @@ export async function getProductsWithImages(): Promise<PublicProduct[]> {
 }
 
 export async function getHomeCollection(featured = false): Promise<PublicProduct[]> {
-  const supabase = await createClient();
+  const supabase = createPublicClient();
   const { rows } = await readPublicProducts(columns => {
     let query = supabase.from("products").select(columns).eq("active", true);
     if (featured) query = query.eq("featured", true);
@@ -198,7 +198,7 @@ export async function getHomeCollection(featured = false): Promise<PublicProduct
 }
 
 export async function getProductBySlug(slug: string): Promise<PublicProduct | null> {
-  const supabase = await createClient();
+  const supabase = createPublicClient();
   const { rows } = await readPublicProducts(columns =>
     supabase.from("products").select(columns).eq("slug", slug).eq("active", true).limit(1),
   );

@@ -4,6 +4,8 @@ import { ContentPage } from "@/components/storefront/content-page";
 import { getStoreContent } from "@/lib/storefront/content";
 import { buyingGuides } from "@/lib/storefront/guides";
 
+export const revalidate = 60;
+
 export const metadata = { title: "Buying guides" };
 
 export default async function GuidesPage() {

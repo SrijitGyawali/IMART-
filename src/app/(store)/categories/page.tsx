@@ -5,6 +5,8 @@ import { StoreIcon } from "@/components/store-icon";
 import { getProductsWithImages, getCategories } from "@/lib/queries";
 import { isSafeStorefrontUrl } from "@/lib/storefront/validation";
 
+export const revalidate = 60;
+
 export const metadata = { title: "Shop by category" };
 
 export default async function CategoriesPage() {

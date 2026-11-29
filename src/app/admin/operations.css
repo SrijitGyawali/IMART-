@@ -100,3 +100,10 @@
  .ops-metrics { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
 }
 @media print { .ops-shell { display: block; background: white; } }
+.ops-skeleton { border-radius: 8px; background: linear-gradient(90deg, #ece6ee 0%, #f6f2f7 50%, #ece6ee 100%); background-size: 200% 100%; animation: ops-shimmer 1.2s ease-in-out infinite; }
+.ops-skeleton-title { width: 220px; height: 32px; }
+.ops-skeleton-subtitle { width: 360px; max-width: 80%; height: 14px; margin: 12px 0 26px; }
+.ops-skeleton-table { display: grid; gap: 10px; padding: 14px; background: white; border: 1px solid var(--ops-line); border-radius: 12px; }
+.ops-skeleton-row { height: 42px; }
+@keyframes ops-shimmer { from { background-position: 100% 0; } to { background-position: -100% 0; } }
+@media (prefers-reduced-motion: reduce) { .ops-skeleton { animation: none; } }
