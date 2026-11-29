@@ -1,5 +1,6 @@
 "use client";
 
+import Image from "next/image";
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
@@ -37,8 +38,9 @@ export default function AdminLoginPage() {
   return (
     <main className="flex min-h-screen flex-1 items-center justify-center px-4">
       <div className="w-full max-w-sm">
-        <h1 className="text-center text-2xl font-semibold tracking-tight">
-          iMart <span className="font-normal text-muted">admin</span>
+        <h1 className="flex flex-col items-center gap-2 text-center">
+          <Image src="/brand/imart-wordmark.png" alt="iMart" width={483} height={160} className="h-12 w-auto" priority />
+          <span className="text-sm font-normal tracking-wide text-muted">Admin</span>
         </h1>
 
         <form onSubmit={handleSubmit} className="mt-8 space-y-4">

@@ -1,3 +1,4 @@
+import Image from "next/image";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
@@ -43,7 +44,7 @@ export default async function SaleDetailPage({
       <div className="mt-6 rounded-2xl border border-border p-6 sm:p-8 print:border-none print:p-0">
         <div className="flex items-start justify-between">
           <div>
-            <p className="text-lg font-semibold">iMart</p>
+            <Image src="/brand/imart-wordmark.png" alt="iMart" width={483} height={160} className="h-9 w-auto" />
             <p className="text-xs text-muted">Amarpath, Butwal</p>
           </div>
           <div className="text-right">

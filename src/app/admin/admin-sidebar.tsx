@@ -1,5 +1,6 @@
 "use client";
 
+import Image from "next/image";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { StoreIcon } from "@/components/store-icon";
@@ -26,7 +27,7 @@ export function AdminSidebar({ unreadNotifications = 0 }: { unreadNotifications?
   const pathname = usePathname();
   return <aside className="ops-sidebar print:hidden">
     <Link href="/admin" className="ops-brand" aria-label="iMart operations overview">
-      <span className="ops-monogram">iM</span>
+      <Image src="/brand/imart-logo.png" alt="" width={44} height={44} className="ops-monogram" priority />
       <span><strong>iMart</strong><small>Store operations</small></span>
     </Link>
     <nav aria-label="Admin navigation" className="ops-navigation">

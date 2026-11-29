@@ -20,7 +20,7 @@
 .ops-skip:focus { transform: translateY(0); }
 .ops-sidebar { position: sticky; top: 0; height: 100dvh; background: var(--ops-rail); color: #f9f0f7; display: flex; flex-direction: column; gap: 22px; padding: 22px 14px; overflow: auto; }
 .ops-brand { display: flex; align-items: center; gap: 12px; padding: 4px 8px 8px; }
-.ops-monogram { width: 39px; height: 39px; display: grid; place-items: center; border-radius: 9px; color: #301a28; background: #f0c7d9; font-weight: 750; }
+.ops-monogram { width: 44px; height: 44px; flex-shrink: 0; border-radius: 50%; background: #fff; }
 .ops-brand strong { display: block; font-size: 19px; line-height: 1.2; letter-spacing: -.02em; }
 .ops-brand small { color: #dbccda; font-size: 11px; }
 .ops-navigation { display: grid; gap: 17px; }
