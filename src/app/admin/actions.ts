@@ -8,6 +8,36 @@ import { randomUUID } from "crypto";
 import { getStorefrontStaff, storefrontAccessMessage, storefrontWriteError } from "./content/staff";
 import { isStorefrontId } from "@/lib/storefront/validation";
 import { isIphoneModel, listingName, modelCode, modelSlug } from "@/lib/iphone-models";
+import { IPHONE_CATALOG } from "@/lib/iphone-catalog";
+
+type VariantMatrix = { model: string; colours: string[]; storages: { storage: string; price: number }[]; stock: Record<string, number> };
+
+function readVariantMatrix(raw: FormDataEntryValue | null): VariantMatrix | null | "invalid" {
+  if (typeof raw !== "string" || !raw.trim()) return null;
+  try {
+    const data = JSON.parse(raw) as { model?: unknown; colours?: unknown; storages?: unknown; stock?: unknown };
+    const model = typeof data.model === "string" ? data.model : "";
+    const spec = IPHONE_CATALOG[model];
+    if (!spec || !Array.isArray(data.colours) || !Array.isArray(data.storages)) return "invalid";
+    const colours = [...new Set(data.colours.filter((c): c is string => typeof c === "string").map(c => c.trim()).filter(c => c && c.length <= 40))].slice(0, 20);
+    const storages = data.storages.flatMap(item => {
+      const s = item as { storage?: unknown; price?: unknown };
+      const price = Number(s.price);
+      return typeof s.storage === "string" && spec.storage.includes(s.storage) && Number.isFinite(price) && price > 0 && price < 100_000_000
+        ? [{ storage: s.storage, price }] : [];
+    });
+    if (!colours.length || !storages.length || storages.length !== data.storages.length) return "invalid";
+    const stockIn = (data.stock && typeof data.stock === "object" ? data.stock : {}) as Record<string, unknown>;
+    const stock: Record<string, number> = {};
+    for (const c of colours) for (const s of storages) {
+      const n = Math.trunc(Number(stockIn[`${c}|${s.storage}`] ?? 0));
+      stock[`${c}|${s.storage}`] = Number.isFinite(n) && n >= 0 && n <= 100000 ? n : 0;
+    }
+    return { model, colours, storages, stock };
+  } catch {
+    return "invalid";
+  }
+}
 import { normalizeSelection, type BulkResult } from "@/lib/admin-selection";
 
 async function requireUser() {
@@ -55,6 +85,13 @@ export async function saveProduct(
 ): Promise<SaveResult> {
   const { access } = await getStorefrontStaff();
   if (access !== "allowed") return { ok: false, error: storefrontAccessMessage(access) };
+
+  const matrix = productId ? null : readVariantMatrix(formData.get("variant_matrix"));
+  if (matrix === "invalid") return { ok: false, error: "Choose at least one colour and one storage, and enter a price for every storage." };
+  if (matrix) {
+    formData.set("price", String(Math.min(...matrix.storages.map(s => s.price))));
+    formData.set("stock", "0");
+  }
 
   const parsed = productSchema.safeParse({
     name: formData.get("name"),
@@ -165,6 +202,38 @@ export async function saveProduct(
     imei_tracked: parsed.data.imei_tracked,
     ...(productGroupId ? { product_group_id: productGroupId } : {}),
   };
+
+  if (matrix) {
+    const groupId = randomUUID();
+    const rows = matrix.storages.flatMap(({ storage, price }) => matrix.colours.map(colour => ({
+      ...row,
+      name: `${parsed.data.name.trim()} ${storage} ${colour}`,
+      slug: `${parsed.data.slug}-${storage.toLowerCase()}-${modelSlug(colour)}`,
+      price,
+      compare_at_price: null,
+      model: matrix.model,
+      color: colour,
+      storage,
+      sku: parsed.data.sku ? `${parsed.data.sku}-${storage}-${modelCode(colour)}` : null,
+      barcode: null,
+      product_group_id: groupId,
+      stock: matrix.stock[`${colour}|${storage}`] ?? 0,
+      active: parsed.data.active,
+    })));
+    const { error: matrixError } = await service.from("products").insert(rows);
+    if (matrixError) {
+      if (matrixError.code === "23505") {
+        return { ok: false, error: matrixError.message.includes("sku")
+          ? "One of the generated SKUs is already in use. Change the SKU and try again."
+          : "A listing with one of these web addresses already exists. Change the slug and try again." };
+      }
+      return { ok: false, error: storefrontWriteError(matrixError.code, "Could not create the listings. Try again.") };
+    }
+    revalidatePath("/admin/products");
+    revalidatePath("/products");
+    revalidatePath("/");
+    return { ok: true };
+  }
 
   let fitModels: string[] = [];
   try {

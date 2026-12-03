@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { IPHONE_MODELS } from "@/lib/iphone-models";
+import { colourSwatch, storageBytes } from "@/lib/iphone-catalog";
 
 interface VariantOption {
   slug: string;
@@ -11,33 +12,7 @@ interface VariantOption {
   model?: string;
 }
 
-const modelOrder = (model: string) => {
-  const index = (IPHONE_MODELS as readonly string[]).indexOf(model);
-  return index === -1 ? -1 : index;
-};
-
-const COLOR_SWATCHES: Record<string, string> = {
-  black: "#1d1d1f",
-  white: "#f5f5f7",
-  silver: "#e3e3e3",
-  gold: "#d4af37",
-  blue: "#2997ff",
-  "natural titanium": "#8a7f76",
-  "deep blue": "#274690",
-  graphite: "#3a3a3c",
-  red: "#e0342b",
-  green: "#3c6b4a",
-  purple: "#8e6bab",
-  orange: "#e6712e",
-  pink: "#f2b8c6",
-  gray: "#8e8e93",
-  grey: "#8e8e93",
-  yellow: "#f4d35e",
-};
-
-function swatchColor(name: string): string {
-  return COLOR_SWATCHES[name.trim().toLowerCase()] ?? "#c7c7cc";
-}
+const modelOrder = (model: string) => (IPHONE_MODELS as readonly string[]).indexOf(model);
 
 export function VariantPicker({
   options,
@@ -51,25 +26,22 @@ export function VariantPicker({
   currentModel?: string;
 }) {
   const router = useRouter();
+  const sameModel = (o: VariantOption) => !currentModel || !o.model || o.model === currentModel;
   const models = Array.from(new Set(options.map((o) => o.model ?? "").filter(Boolean)))
     .sort((a, b) => modelOrder(b) - modelOrder(a) || a.localeCompare(b));
-  const colors = Array.from(new Set(options.map((o) => o.color).filter(Boolean)));
-  const storages = Array.from(new Set(options.map((o) => o.storage).filter(Boolean)));
-
-  function findSlug(color: string, storage: string): string | undefined {
-    return (
-      options.find((o) => o.color === color && o.storage === storage)?.slug ??
-      options.find((o) => o.color === color)?.slug ??
-      options.find((o) => o.storage === storage)?.slug
-    );
-  }
+  const scoped = options.filter(sameModel);
+  const colors = Array.from(new Set(scoped.map((o) => o.color).filter(Boolean)));
+  const storages = Array.from(new Set(scoped.map((o) => o.storage).filter(Boolean))).sort((a, b) => storageBytes(a) - storageBytes(b));
+  const exact = (color: string, storage: string) => scoped.find((o) => o.color === color && o.storage === storage);
+  const nearest = (color: string, storage: string) =>
+    exact(color, storage)?.slug ?? scoped.find((o) => o.color === color)?.slug ?? scoped.find((o) => o.storage === storage)?.slug;
 
   return (
-    <div className="space-y-5">
+    <div className="variant-picker">
       {models.length > 1 && (
-        <div>
-          <label htmlFor="variant-model" className="mb-2 block text-sm font-semibold">
-            iPhone model <span className="font-normal text-muted">— {models.length} models available</span>
+        <div className="variant-group">
+          <label htmlFor="variant-model" className="variant-heading">
+            Choose iPhone model <span>{models.length} models available</span>
           </label>
           <select
             id="variant-model"
@@ -78,35 +50,26 @@ export function VariantPicker({
               const slug = options.find((o) => o.model === e.target.value)?.slug;
               if (slug) router.push(`/products/${slug}`);
             }}
-            className="w-full max-w-sm rounded-lg border border-border bg-white px-3 py-2.5 text-sm font-medium outline-none focus:border-accent"
+            className="variant-select"
           >
             {models.map((model) => <option key={model} value={model}>{model}</option>)}
           </select>
         </div>
       )}
+
       {colors.length > 1 && (
-        <div>
-          <p className="mb-2 text-sm font-semibold">
-            Colour <span className="font-normal text-muted">— {currentColor}</span>
-          </p>
-          <div className="flex flex-wrap gap-2">
+        <div className="variant-group">
+          <p className="variant-heading">Choose Colour <span>{currentColor}</span></p>
+          <div className="variant-swatches">
             {colors.map((color) => {
-              const slug = findSlug(color, currentStorage);
+              const slug = nearest(color, currentStorage);
               const active = color === currentColor;
+              const available = Boolean(exact(color, currentStorage));
               return (
-                <Link
-                  key={color}
-                  href={slug ? `/products/${slug}` : "#"}
-                  aria-label={color}
-                  title={color}
-                  className={`flex h-9 w-9 items-center justify-center rounded-full border-2 transition ${
-                    active ? "border-accent" : "border-transparent hover:border-border"
-                  }`}
-                >
-                  <span
-                    className="block h-7 w-7 rounded-full border border-black/10"
-                    style={{ background: swatchColor(color) }}
-                  />
+                <Link key={color} href={slug ? `/products/${slug}` : "#"} scroll={false}
+                  aria-label={`${color}${available ? "" : " (in another capacity)"}`} aria-current={active ? "true" : undefined} title={color}
+                  className="variant-swatch" data-active={active ? "" : undefined} data-unavailable={available ? undefined : ""}>
+                  <span style={{ background: colourSwatch(color) }} />
                 </Link>
               );
             })}
@@ -115,22 +78,18 @@ export function VariantPicker({
       )}
 
       {storages.length > 1 && (
-        <div>
-          <p className="mb-2 text-sm font-semibold">Storage</p>
-          <div className="flex flex-wrap gap-2">
+        <div className="variant-group">
+          <p className="variant-heading">Choose Capacity</p>
+          <div className="variant-chips">
             {storages.map((storage) => {
-              const slug = findSlug(currentColor, storage);
+              const slug = nearest(currentColor, storage);
               const active = storage === currentStorage;
+              const available = Boolean(exact(currentColor, storage));
               return (
-                <Link
-                  key={storage}
-                  href={slug ? `/products/${slug}` : "#"}
-                  className={`rounded-lg border px-4 py-2 text-sm font-medium transition ${
-                    active
-                      ? "border-accent bg-accent/10 text-accent"
-                      : "border-border text-muted hover:border-text hover:text-text"
-                  }`}
-                >
+                <Link key={storage} href={slug ? `/products/${slug}` : "#"} scroll={false}
+                  aria-current={active ? "true" : undefined} className="variant-chip"
+                  data-active={active ? "" : undefined} data-unavailable={available ? undefined : ""}>
+                  {active && <svg viewBox="0 0 16 16" width="13" height="13" aria-hidden="true"><path d="M3 8.5l3 3 7-7" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" /></svg>}
                   {storage}
                 </Link>
               );

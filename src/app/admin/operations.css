@@ -107,3 +107,4 @@
 .ops-skeleton-row { height: 42px; }
 @keyframes ops-shimmer { from { background-position: 100% 0; } to { background-position: -100% 0; } }
 @media (prefers-reduced-motion: reduce) { .ops-skeleton { animation: none; } }
+[data-matrix-hidden] { display: none; }

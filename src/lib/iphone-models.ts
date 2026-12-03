@@ -6,6 +6,7 @@ export function iphoneSeries(model: string) {
   if (/^iPhone SE/.test(model)) return "iPhone SE";
   if (/^iPhone X/.test(model)) return "iPhone X";
   if (model === "iPhone Air") return "iPhone 17";
+  if (model === "iPhone Duo") return "iPhone 18";
   return model.match(/^iPhone \d+/)?.[0] ?? "Other";
 }
 

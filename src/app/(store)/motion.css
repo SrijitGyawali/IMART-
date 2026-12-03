@@ -55,3 +55,19 @@ html { scroll-behavior: smooth; }
   .reveal-target { opacity: 1; transform: none; }
   .skeleton-line, .skeleton-card { animation: none; }
 }
+
+.variant-picker { display: grid; gap: 22px; }
+.variant-heading { display: flex; align-items: baseline; gap: 8px; margin-bottom: 10px; font-size: 15px; font-weight: 650; }
+.variant-heading span { font-size: 13px; font-weight: 500; color: var(--muted); }
+.variant-select { width: 100%; max-width: 360px; border: 1px solid var(--border); border-radius: 8px; background: #fff; padding: 10px 12px; font-size: 14px; font-weight: 500; }
+.variant-swatches { display: flex; flex-wrap: wrap; gap: 12px; }
+.variant-swatch { display: grid; place-items: center; width: 40px; height: 40px; border-radius: 50%; border: 2px solid transparent; transition: border-color .2s ease, transform .2s ease; }
+.variant-swatch span { width: 30px; height: 30px; border-radius: 50%; box-shadow: inset 0 0 0 1px rgba(0, 0, 0, .14); }
+.variant-swatch:hover { transform: scale(1.06); }
+.variant-swatch[data-active] { border-color: var(--accent); }
+.variant-swatch[data-unavailable] span { opacity: .45; }
+.variant-chips { display: flex; flex-wrap: wrap; gap: 10px; }
+.variant-chip { display: inline-flex; align-items: center; gap: 6px; min-width: 92px; justify-content: center; padding: 10px 16px; border: 1px solid var(--border); border-radius: 6px; font-size: 14px; font-weight: 500; color: var(--text); transition: border-color .2s ease, color .2s ease, background-color .2s ease; }
+.variant-chip:hover { border-color: var(--text); }
+.variant-chip[data-active] { border-color: var(--accent); color: var(--accent); background: color-mix(in srgb, var(--accent) 5%, #fff); font-weight: 650; }
+.variant-chip[data-unavailable]:not([data-active]) { color: var(--muted); border-style: dashed; }

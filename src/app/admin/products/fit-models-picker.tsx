@@ -5,7 +5,7 @@ import { IPHONE_SERIES } from "@/lib/iphone-models";
 
 export function FitModelsPicker() {
   const [selected, setSelected] = useState<string[]>([]);
-  const [open, setOpen] = useState(false);
+  const [open, setOpen] = useState(true);
   const all = IPHONE_SERIES.flatMap(group => group.models);
   const toggle = (model: string) => setSelected(list => (list.includes(model) ? list.filter(m => m !== model) : [...list, model]));
   const setSeries = (models: string[], on: boolean) =>
