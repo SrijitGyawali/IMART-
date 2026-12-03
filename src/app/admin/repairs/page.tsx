@@ -16,7 +16,7 @@ const statusTone: Record<RepairStatus, string> = {
   received: "neutral", diagnosing: "neutral", repairing: "warning", waiting_parts: "warning", ready: "success", delivered: "success", cancelled: "danger",
 };
 const payTone = { unpaid: "danger", partial: "warning", paid: "success" } as const;
-const columns = "id,repair_number,customer_name,phone,device_category,device_brand,device_model,imei,repair_types,problem_description,status,service_charge,discount,amount_paid,payment_status,payment_method,date_received,delivery_date,technician_name,notes,created_at,repair_parts(id,part_name,quantity,unit_cost,sell_price)";
+const columns = "id,repair_number,customer_name,phone,device_category,device_brand,device_model,imei,repair_types,problem_description,status,service_charge,discount,amount_paid,payment_status,payment_method,date_received,delivery_date,technician_name,notes,created_at,repair_parts(id,part_name,quantity,unit_cost,sell_price,supplier_id,suppliers(name))";
 
 function monthStart() {
   const now = new Date(Date.now() + 345 * 60_000);
@@ -126,7 +126,7 @@ export default async function AdminRepairsPage({ searchParams }: {
           {selected.problem_description && <p className="mt-2">{selected.problem_description}</p>}
           <a className="ops-button mt-3" href={`tel:${selected.phone}`}>Call customer</a>
         </section>
-        <section><h3>Parts</h3>{selected.repair_parts?.length ? <ul className="divide-y divide-border">{selected.repair_parts.map(p => <li key={p.id} className="py-2"><div className="flex justify-between gap-3"><span>{p.part_name} × {p.quantity}</span><strong className="whitespace-nowrap">{formatPrice(p.quantity * p.sell_price)}</strong></div><p className="ops-count">Cost {formatPrice(p.quantity * p.unit_cost)} · profit {formatPrice(p.quantity * (p.sell_price - p.unit_cost))}</p></li>)}</ul> : <p className="ops-count">No parts used.</p>}</section>
+        <section><h3>Parts</h3>{selected.repair_parts?.length ? <ul className="divide-y divide-border">{selected.repair_parts.map(p => <li key={p.id} className="py-2"><div className="flex justify-between gap-3"><span>{p.part_name} × {p.quantity}</span><strong className="whitespace-nowrap">{formatPrice(p.quantity * p.sell_price)}</strong></div><p className="ops-count">Cost {formatPrice(p.quantity * p.unit_cost)} · profit {formatPrice(p.quantity * (p.sell_price - p.unit_cost))}{p.suppliers?.name ? ` · from ${p.suppliers.name}` : ""}</p></li>)}</ul> : <p className="ops-count">No parts used.</p>}</section>
         <section>
           <dl className="grid gap-1.5">
             <div className="flex justify-between"><dt>Parts charged</dt><dd>{formatPrice(selectedTotals.partsSale)}</dd></div>

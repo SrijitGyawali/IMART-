@@ -5,11 +5,11 @@ import { useRouter } from "next/navigation";
 import { formatPrice } from "@/lib/format";
 import {
   ANDROID_BRANDS, DEVICE_CATEGORIES, IPHONE_MODELS, PAYMENT_METHODS, PAYMENT_STATUSES, REPAIR_STATUSES, REPAIR_TYPES,
-  repairTotals, type DeviceCategory, type RepairInput, type RepairRecord, type RepairType,
+  repairTotals, type DeviceCategory, type RepairInput, type RepairRecord, type RepairType, type SupplierOption,
 } from "@/lib/repairs";
 import { deleteRepair, saveRepair } from "./actions";
 
-type PartRow = { key: number; part_name: string; quantity: string; unit_cost: string; sell_price: string };
+type PartRow = { key: number; part_name: string; quantity: string; unit_cost: string; sell_price: string; supplier_id: string };
 
 const today = () => new Date(Date.now() + 345 * 60_000).toISOString().slice(0, 10);
 const dateOnly = (value: string | null | undefined) =>
@@ -19,7 +19,7 @@ const num = (value: string) => (Number.isFinite(Number(value)) && value.trim() !
 const field = "w-full rounded-lg border border-border bg-white px-3 py-2.5 text-sm outline-none transition placeholder:text-muted focus:border-accent";
 const label = "mb-1 block text-xs font-semibold text-muted";
 
-export function RepairForm({ repair }: { repair: RepairRecord | null }) {
+export function RepairForm({ repair, suppliers }: { repair: RepairRecord | null; suppliers: SupplierOption[] }) {
   const router = useRouter();
   const [pending, startTransition] = useTransition();
   const [error, setError] = useState<string | null>(null);
@@ -34,11 +34,11 @@ export function RepairForm({ repair }: { repair: RepairRecord | null }) {
   const [nextKey, setNextKey] = useState(1000);
   const [parts, setParts] = useState<PartRow[]>(
     (repair?.repair_parts ?? []).map((p, i) => ({
-      key: i, part_name: p.part_name, quantity: String(p.quantity), unit_cost: String(p.unit_cost), sell_price: String(p.sell_price),
+      key: i, part_name: p.part_name, quantity: String(p.quantity), unit_cost: String(p.unit_cost), sell_price: String(p.sell_price), supplier_id: p.supplier_id ?? "",
     })),
   );
 
-  const partLines = parts.map(p => ({ part_name: p.part_name, quantity: Math.max(1, Math.trunc(num(p.quantity))), unit_cost: num(p.unit_cost), sell_price: num(p.sell_price) }));
+  const partLines = parts.map(p => ({ part_name: p.part_name, quantity: Math.max(1, Math.trunc(num(p.quantity))), unit_cost: num(p.unit_cost), sell_price: num(p.sell_price), supplier_id: p.supplier_id }));
   const totals = repairTotals({ service_charge: num(serviceCharge), discount: num(discount), amount_paid: 0 }, partLines);
   const paid = paymentStatus === "paid" ? totals.total : paymentStatus === "unpaid" ? 0 : Math.min(num(amountPaid), totals.total);
 
@@ -46,7 +46,7 @@ export function RepairForm({ repair }: { repair: RepairRecord | null }) {
   const [customIphone, setCustomIphone] = useState(category === "iphone" && model !== "" && !knownIphone);
 
   function addPart() {
-    setParts(rows => [...rows, { key: nextKey, part_name: "", quantity: "1", unit_cost: "", sell_price: "" }]);
+    setParts(rows => [...rows, { key: nextKey, part_name: "", quantity: "1", unit_cost: "", sell_price: "", supplier_id: "" }]);
     setNextKey(k => k + 1);
   }
   const updatePart = (key: number, patch: Partial<PartRow>) => setParts(rows => rows.map(r => (r.key === key ? { ...r, ...patch } : r)));
@@ -155,12 +155,16 @@ export function RepairForm({ repair }: { repair: RepairRecord | null }) {
       <section className="ops-table-wrap grid gap-3 p-5">
         <div className="flex items-center justify-between gap-3"><h2 className="text-base font-bold">Parts used</h2><button type="button" className="ops-button" onClick={addPart}>+ Add part</button></div>
         {parts.length === 0 ? <p className="ops-count">No parts yet. Add the parts you fitted, with what they cost you and what you charged.</p> :
-          <div className="overflow-x-auto"><table className="ops-table min-w-[560px]">
-            <thead><tr><th>Part</th><th className="w-20">Qty</th><th className="w-32">Your cost (each)</th><th className="w-32">Charged (each)</th><th className="w-24 text-right">Profit</th><th className="w-10"><span className="sr-only">Remove</span></th></tr></thead>
+          <div className="overflow-x-auto"><table className="ops-table min-w-[760px]">
+            <thead><tr><th>Part</th><th className="w-44">Supplier</th><th className="w-20">Qty</th><th className="w-32">Your cost (each)</th><th className="w-32">Charged (each)</th><th className="w-24 text-right">Profit</th><th className="w-10"><span className="sr-only">Remove</span></th></tr></thead>
             <tbody>{parts.map((p, i) => {
               const line = partLines[i];
               return <tr key={p.key}>
                 <td><input aria-label="Part name" value={p.part_name} onChange={e => updatePart(p.key, { part_name: e.target.value })} required className={field} placeholder="OLED display" /></td>
+                <td><select aria-label="Supplier" value={p.supplier_id} onChange={e => updatePart(p.key, { supplier_id: e.target.value })} className={field}>
+                  <option value="">— None —</option>
+                  {suppliers.map(s => <option key={s.id} value={s.id}>{s.name}</option>)}
+                </select></td>
                 <td><input aria-label="Quantity" type="number" min={1} value={p.quantity} onChange={e => updatePart(p.key, { quantity: e.target.value })} required className={field} /></td>
                 <td><input aria-label="Your cost per part" type="number" min={0} step="any" value={p.unit_cost} onChange={e => updatePart(p.key, { unit_cost: e.target.value })} required className={field} placeholder="0" /></td>
                 <td><input aria-label="Charged per part" type="number" min={0} step="any" value={p.sell_price} onChange={e => updatePart(p.key, { sell_price: e.target.value })} required className={field} placeholder="0" /></td>

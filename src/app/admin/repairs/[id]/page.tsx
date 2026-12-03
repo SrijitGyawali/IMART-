@@ -13,15 +13,16 @@ export default async function EditRepairPage({ params }: { params: Promise<{ id:
   if (!isStorefrontId(id)) notFound();
   const client = await createClient();
   const { data } = await client.from("repairs")
-    .select("*, repair_parts(id,part_name,quantity,unit_cost,sell_price)")
+    .select("*, repair_parts(id,part_name,quantity,unit_cost,sell_price,supplier_id)")
     .eq("id", id).maybeSingle();
   if (!data) notFound();
+  const { data: suppliers } = await client.from("suppliers").select("id,name").order("name");
   const repair = data as unknown as RepairRecord;
   return <main className="ops-page">
     <header className="ops-page-heading">
       <div><h1>Edit {formatRepairNumber(repair.repair_number)}</h1><p className="ops-subtitle">{repair.customer_name} · {repair.device_model}</p></div>
       <Link className="ops-button" href={`/admin/repairs?selected=${repair.id}`}>Back to repairs</Link>
     </header>
-    <RepairForm repair={repair} />
+    <RepairForm repair={repair} suppliers={suppliers ?? []} />
   </main>;
 }

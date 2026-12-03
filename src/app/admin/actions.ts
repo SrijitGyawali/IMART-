@@ -12,6 +12,25 @@ import { IPHONE_CATALOG } from "@/lib/iphone-catalog";
 
 type VariantMatrix = { model: string; colours: string[]; storages: { storage: string; price: number }[]; stock: Record<string, number> };
 
+function readColourVariants(raw: FormDataEntryValue | null): { colours: string[]; stock: Record<string, number> } | null | "invalid" {
+  if (typeof raw !== "string" || !raw.trim()) return null;
+  try {
+    const data = JSON.parse(raw) as { colours?: unknown; stock?: unknown };
+    if (!Array.isArray(data.colours)) return "invalid";
+    const colours = [...new Set(data.colours.filter((c): c is string => typeof c === "string").map(c => c.trim()).filter(c => c && c.length <= 40))].slice(0, 20);
+    if (!colours.length) return "invalid";
+    const stockIn = (data.stock && typeof data.stock === "object" ? data.stock : {}) as Record<string, unknown>;
+    const stock: Record<string, number> = {};
+    for (const c of colours) {
+      const n = Math.trunc(Number(stockIn[c] ?? 0));
+      stock[c] = Number.isFinite(n) && n >= 0 && n <= 100000 ? n : 0;
+    }
+    return { colours, stock };
+  } catch {
+    return "invalid";
+  }
+}
+
 function readVariantMatrix(raw: FormDataEntryValue | null): VariantMatrix | null | "invalid" {
   if (typeof raw !== "string" || !raw.trim()) return null;
   try {
@@ -88,6 +107,9 @@ export async function saveProduct(
 
   const matrix = productId ? null : readVariantMatrix(formData.get("variant_matrix"));
   if (matrix === "invalid") return { ok: false, error: "Choose at least one colour and one storage, and enter a price for every storage." };
+  const colourVariants = productId || matrix ? null : readColourVariants(formData.get("colour_variants"));
+  if (colourVariants === "invalid") return { ok: false, error: "Choose at least one colour." };
+  if (colourVariants) formData.set("stock", "0");
   if (matrix) {
     formData.set("price", String(Math.min(...matrix.storages.map(s => s.price))));
     formData.set("stock", "0");
@@ -228,6 +250,34 @@ export async function saveProduct(
           : "A listing with one of these web addresses already exists. Change the slug and try again." };
       }
       return { ok: false, error: storefrontWriteError(matrixError.code, "Could not create the listings. Try again.") };
+    }
+    revalidatePath("/admin/products");
+    revalidatePath("/products");
+    revalidatePath("/");
+    return { ok: true };
+  }
+
+  if (colourVariants) {
+    const groupId = randomUUID();
+    const rows = colourVariants.colours.map(colour => ({
+      ...row,
+      name: `${parsed.data.name.trim()} ${colour}`,
+      slug: `${parsed.data.slug}-${modelSlug(colour)}`,
+      color: colour,
+      sku: parsed.data.sku ? `${parsed.data.sku}-${modelCode(colour)}` : null,
+      barcode: null,
+      product_group_id: groupId,
+      stock: colourVariants.stock[colour] ?? 0,
+      active: parsed.data.active,
+    }));
+    const { error: colourError } = await service.from("products").insert(rows);
+    if (colourError) {
+      if (colourError.code === "23505") {
+        return { ok: false, error: colourError.message.includes("sku")
+          ? "One of the generated SKUs is already in use. Change the SKU and try again."
+          : "A listing with one of these web addresses already exists. Change the slug and try again." };
+      }
+      return { ok: false, error: storefrontWriteError(colourError.code, "Could not create the listings. Try again.") };
     }
     revalidatePath("/admin/products");
     revalidatePath("/products");

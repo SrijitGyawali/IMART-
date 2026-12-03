@@ -53,7 +53,8 @@ export type RepairPaymentMethod = keyof typeof PAYMENT_METHODS;
 export const DEVICE_CATEGORIES = { iphone: "iPhone", android: "Android", other: "Other device" } as const;
 export type DeviceCategory = keyof typeof DEVICE_CATEGORIES;
 
-export interface RepairPartLine { part_name: string; quantity: number; unit_cost: number; sell_price: number }
+export interface RepairPartLine { part_name: string; quantity: number; unit_cost: number; sell_price: number; supplier_id?: string | null }
+export interface SupplierOption { id: string; name: string }
 
 export interface RepairRecord {
   id: string;
@@ -77,7 +78,7 @@ export interface RepairRecord {
   technician_name: string;
   notes: string;
   created_at: string;
-  repair_parts?: (RepairPartLine & { id: string })[];
+  repair_parts?: (RepairPartLine & { id: string; suppliers?: { name: string } | null })[];
 }
 
 export const formatRepairNumber = (n: number) => `RPR-${n}`;
@@ -100,6 +101,7 @@ const partSchema = z.object({
   quantity: z.coerce.number().int().min(1, "Part quantity must be at least 1.").max(100),
   unit_cost: amount,
   sell_price: amount,
+  supplier_id: z.union([z.uuid(), z.literal("")]).optional().default(""),
 });
 
 export const repairSchema = z.object({
