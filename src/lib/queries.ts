@@ -28,6 +28,7 @@ export async function getSuppliers(): Promise<Supplier[]> {
 export type { ProductFilters } from "@/lib/catalogue-filters";
 
 export const PUBLIC_PRODUCT_COLUMNS = "id,name,slug,price,description,category_id,images,stock,featured,active,created_at,brand_id,model,color,storage,ram,warranty_months,product_group_id";
+const GROUP_COLUMNS = "variant_count,variant_colours,variant_storages,min_price,max_price";
 const MERCHANDISING_PRODUCT_COLUMNS = `${PUBLIC_PRODUCT_COLUMNS},compare_at_price,specifications,on_sale`;
 
 type ProductQueryError = { code: string; message: string };
@@ -82,8 +83,8 @@ async function getFilteredProducts(
   return readPublicProducts(columns => {
     const categoryJoin = filters.categorySlug ? "categories!inner(slug)" : "";
     const brandJoin = filters.brandSlug ? "brands!inner(slug)" : "";
-    const select = [columns, categoryJoin, brandJoin].filter(Boolean).join(", ");
-    let query = supabase.from("products")
+    const select = [columns, GROUP_COLUMNS, categoryJoin, brandJoin].filter(Boolean).join(", ");
+    let query = supabase.from("storefront_products")
       .select(select, options.pageSize ? { count: "exact" } : undefined)
       .eq("active", true);
 
@@ -103,7 +104,7 @@ async function getFilteredProducts(
     const term = filters.search?.trim().slice(0, 80);
     if (term) {
       const pattern = JSON.stringify(`%${term.replace(/[%_\\]/g, "\\$&")}%`);
-      query = query.or(`name.ilike.${pattern},model.ilike.${pattern},description.ilike.${pattern}`);
+      query = query.or(`search_text.ilike.${pattern},model.ilike.${pattern},description.ilike.${pattern}`);
     }
     if (options.pageSize) {
       const offset = options.offset ?? 0;
@@ -156,7 +157,7 @@ export async function getRelatedProducts(product: PublicProduct): Promise<Public
   if (!product.category_id && !product.brand_id) return [];
   const supabase = createPublicClient();
   const { rows } = await readPublicProducts(columns => {
-    let query = supabase.from("products").select(columns).eq("active", true).neq("id", product.id);
+    let query = supabase.from("storefront_products").select(`${columns},${GROUP_COLUMNS}`).neq("id", product.id);
     if (product.category_id) query = query.eq("category_id", product.category_id);
     else if (product.brand_id) query = query.eq("brand_id", product.brand_id);
     if (product.product_group_id) {
@@ -181,7 +182,7 @@ export async function getAdminProductOptions(): Promise<
 export async function getProductsWithImages(): Promise<PublicProduct[]> {
   const supabase = createPublicClient();
   const { rows } = await readPublicProducts(columns =>
-    supabase.from("products").select(columns).eq("active", true).not("images", "eq", "{}")
+    supabase.from("storefront_products").select(`${columns},${GROUP_COLUMNS}`).not("images", "eq", "{}")
       .order("created_at", { ascending: false }).order("id"),
   );
   return rows;
@@ -190,7 +191,7 @@ export async function getProductsWithImages(): Promise<PublicProduct[]> {
 export async function getHomeCollection(featured = false): Promise<PublicProduct[]> {
   const supabase = createPublicClient();
   const { rows } = await readPublicProducts(columns => {
-    let query = supabase.from("products").select(columns).eq("active", true);
+    let query = supabase.from("storefront_products").select(`${columns},${GROUP_COLUMNS}`);
     if (featured) query = query.eq("featured", true);
     return query.order("created_at", { ascending: false }).order("id").limit(10);
   });
