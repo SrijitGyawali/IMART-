@@ -1,11 +1,11 @@
 export const departments = [
-  { name: "Apple", items: [["iPhone", "iPhone"], ["MacBook", "MacBook"], ["iPad", "iPad"], ["Apple Watch", "Apple Watch"], ["AirPods", "AirPods"]] },
-  { name: "Accessories", items: [["Chargers", "charger"], ["Cables", "cable"], ["Cases", "case"], ["Adapters", "adapter"], ["Apple Pencil", "Apple Pencil"], ["Magic Keyboard", "Magic Keyboard"]] },
+  { name: "Apple", items: [["iPhone", "/products?category=iphone"], ["MacBook", "MacBook"], ["iPad", "iPad"], ["Apple Watch", "Apple Watch"], ["AirPods", "AirPods"]] },
+  { name: "Accessories", items: [["Chargers", "/products?category=chargers"], ["Cables", "cable"], ["Cases", "/products?category=cases"], ["Adapters", "adapter"], ["Apple Pencil", "Apple Pencil"], ["Magic Keyboard", "Magic Keyboard"]] },
 ] as const;
 export const megaMenus = {
   Apple: {
     title: "Explore Apple",
-    primary: [["iPhone", "iPhone"], ["MacBook", "MacBook"], ["iPad", "iPad"], ["Apple Watch", "Apple Watch"], ["AirPods", "AirPods"]],
+    primary: [["iPhone", "/products?category=iphone"], ["MacBook", "MacBook"], ["iPad", "iPad"], ["Apple Watch", "Apple Watch"], ["AirPods", "AirPods"]],
     columns: [
       { title: "Shop", links: [["New arrivals", "/products"], ["On sale", "/sale"], ["Shop by brand", "/brands"], ["Every category", "/categories"]] },
       { title: "More from iMart", links: [["Book a repair", "/#book-repair"], ["Buying guides", "/blogs"], ["EMI calculator", "/emi-calculator"], ["Visit our store", "/locations"]] },
@@ -13,7 +13,7 @@ export const megaMenus = {
   },
   Accessories: {
     title: "Explore Accessories",
-    primary: [["Chargers", "charger"], ["Cables", "cable"], ["Cases", "case"], ["Adapters", "adapter"], ["Apple Pencil", "Apple Pencil"], ["Magic Keyboard", "Magic Keyboard"]],
+    primary: [["Chargers", "/products?category=chargers"], ["Cables", "cable"], ["Cases", "/products?category=cases"], ["Adapters", "adapter"], ["Apple Pencil", "Apple Pencil"], ["Magic Keyboard", "Magic Keyboard"]],
     columns: [
       { title: "Shop", links: [["Every category", "/categories"], ["On sale", "/sale"], ["Shop by brand", "/brands"]] },
       { title: "Need help?", links: [["Talk to iMart", "/contact"], ["Buying guides", "/blogs"], ["Visit our store", "/locations"]] },
@@ -28,4 +28,4 @@ export function whatsappUrl(raw: string | undefined, message?: string) {
   const number = digits.startsWith("977") ? digits : "977" + digits;
   return "https://wa.me/" + number + (message ? "?text=" + encodeURIComponent(message) : "");
 }
-export const searchHref = (term: string) => "/products?q=" + encodeURIComponent(term);
+export const searchHref = (term: string) => term.startsWith("/") ? term : "/products?q=" + encodeURIComponent(term);
