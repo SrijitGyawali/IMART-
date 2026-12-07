@@ -6,7 +6,7 @@ import type { ReactNode } from "react";
 import { StoreIcon } from "@/components/store-icon";
 import { formatPrice } from "@/lib/format";
 import { inventoryPath } from "@/lib/admin-inventory";
-import { setProductsVisibility } from "../actions";
+import { deleteProducts, setProductsVisibility } from "../actions";
 import { SelectionToolbar, useBulkSelection } from "../bulk-selection";
 
 export type InventoryRow = {
@@ -46,10 +46,17 @@ export function InventoryTable({ products, returnQuery, empty }: { products: Inv
     }, undefined, targets);
   }
 
+  function remove() {
+    const n = picked.length;
+    apply(deleteProducts, changed => `${changed} ${changed === 1 ? "product" : "products"} deleted.`,
+      `Delete ${n} ${n === 1 ? "product" : "products"}? This can't be undone.`);
+  }
+
   return <>
     <SelectionToolbar selection={selection} visibleCount={products.length} label="Product selection">
       <button type="button" className="ops-button" onClick={() => update(false)} disabled={pending || !canHide}>Hide selected</button>
       <button type="button" className="ops-button" onClick={() => update(true)} disabled={pending || !canPublish}>Publish selected</button>
+      <button type="button" className="ops-button text-red-700" onClick={remove} disabled={pending || picked.length === 0}>Delete selected</button>
       {missingPrice > 0 && <span className="ops-count">{missingPrice} {missingPrice === 1 ? "needs" : "need"} a selling price to publish.</span>}
     </SelectionToolbar>
     {products.length === 0 ? empty : <table className="ops-table">

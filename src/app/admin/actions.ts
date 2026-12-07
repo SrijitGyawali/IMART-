@@ -388,6 +388,26 @@ export async function setProductsVisibility(productIds: string[], active: boolea
   return { ok: true, changed: data.length };
 }
 
+export async function deleteProducts(productIds: string[]): Promise<BulkResult> {
+  const { access } = await getStorefrontStaff();
+  if (access !== "allowed") return { ok: false, error: storefrontAccessMessage(access) };
+  const ids = normalizeSelection(productIds, isStorefrontId);
+  if (!ids) return { ok: false, error: "Select between 1 and 50 products." };
+
+  const service = createServiceClient();
+  const { data, error } = await service.from("products").delete().in("id", ids).select("id");
+  if (error) {
+    return { ok: false, error: error.code === "23503"
+      ? "Some of these products are linked to sales or stock records and can't be deleted. Hide them instead."
+      : storefrontWriteError(error.code, "Could not delete the selected products.") };
+  }
+  revalidatePath("/admin/products");
+  revalidatePath("/products");
+  revalidatePath("/products/[slug]", "page");
+  revalidatePath("/");
+  return { ok: true, changed: data.length };
+}
+
 export async function setProductVisibility(productId: string, active: boolean): Promise<SaveResult> {
   const result = await setProductsVisibility([productId], active);
   if (!result.ok || result.changed) return result;
