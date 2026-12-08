@@ -7,6 +7,7 @@ import { getAdminProductOptions, getBrands, getCategories, getSuppliers } from "
 import type { Product } from "@/lib/types";
 import { ProductForm } from "../../product-form";
 import { ProductVisibility, StockAdjust } from "../../stock-adjust";
+import { VariantsPanel } from "../../variants-panel";
 
 export const dynamic = "force-dynamic";
 
@@ -32,6 +33,9 @@ export default async function EditProductPage({
   const product = data as Product | null;
 
   if (!product) notFound();
+  const { data: siblingRows } = product.product_group_id
+    ? await supabase.from("products").select("id,name,color,storage,price,stock").eq("product_group_id", product.product_group_id).neq("id", product.id).order("price")
+    : { data: [] };
 
   return (
     <main className="ops-page w-full max-w-4xl!">
@@ -52,6 +56,10 @@ export default async function EditProductPage({
         </div>
         <StockAdjust productId={product.id} stock={product.stock} />
       </section>
+      <VariantsPanel
+        product={{ id: product.id, model: product.model ?? null, color: product.color ?? null, storage: product.storage ?? null, price: product.price }}
+        siblings={siblingRows ?? []}
+      />
       <ProductForm
         product={product}
         returnHref={returnHref}
