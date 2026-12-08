@@ -44,7 +44,7 @@ export async function addProductVariants(productId: string, input: { keepColour:
     taken.add(key);
     const suffix = [storage, colour].filter(Boolean).map(modelSlug).join("-");
     const copy: Record<string, unknown> = { ...product };
-    delete copy.id; delete copy.created_at; delete copy.updated_at;
+    for (const k of ["id", "created_at", "updated_at", "on_sale"]) delete copy[k];
     rows.push({
       ...copy,
       color: colour,

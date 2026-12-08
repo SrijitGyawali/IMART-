@@ -17,7 +17,8 @@ export function VariantsPanel({ product, siblings }: {
   const router = useRouter();
   const [pending, start] = useTransition();
   const [message, setMessage] = useState<{ ok: boolean; text: string } | null>(null);
-  const spec = product.model ? IPHONE_CATALOG[product.model] ?? IPHONE_CATALOG[`iPhone ${product.model.replace(/^iphone\s*/i, "")}`] : undefined;
+  const model = product.model?.trim();
+  const spec = model ? IPHONE_CATALOG[model] ?? IPHONE_CATALOG[`iPhone ${model.replace(/^iphone\s*/i, "")}`] : undefined;
   const ownColours = split(product.color);
   const ownStorages = split(product.storage).map(s => (/^\d+$/.test(s) ? `${s}GB` : s));
   const [options, setOptions] = useState<string[]>([...new Set([...ownColours, ...(spec?.colours ?? []), "Black", "White"])]);
