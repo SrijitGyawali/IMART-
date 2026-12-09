@@ -39,7 +39,7 @@ export function VariantMatrixPicker() {
     setStorages(s ? [...s.storage] : []);
     const name = document.getElementById("name") as HTMLInputElement | null;
     if (name && (!name.value.trim() || IPHONE_MODEL_NAMES.some(m => name.value.trim() === `Apple ${m}`))) {
-      name.value = `Apple ${next}`;
+      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")?.set?.call(name, `Apple ${next}`);
       name.dispatchEvent(new Event("input", { bubbles: true }));
     }
   }
