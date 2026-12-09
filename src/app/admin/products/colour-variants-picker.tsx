@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { colourSwatch } from "@/lib/iphone-catalog";
+import { ColourPhotoInput } from "./colour-photo-input";
 
 const field = "w-full rounded-lg border border-border bg-white px-2.5 py-2 text-sm outline-none focus:border-accent";
 const PRESETS = ["Black", "White", "Grey", "Blue", "Red", "Pink"];
@@ -52,14 +53,16 @@ export function ColourVariantsPicker() {
     </fieldset>
 
     {chosen.length > 0 && <fieldset>
-      <legend className="mb-2 text-sm font-semibold">Opening stock per colour</legend>
-      <div className="grid gap-2 sm:grid-cols-2">
-        {chosen.map(c => <label key={c} className="grid grid-cols-[minmax(0,1fr)_96px] items-center gap-3 text-sm">
-          <span className="flex items-center gap-2"><span className="h-3 w-3 rounded-full border border-black/15" style={{ background: colourSwatch(c) }} />{c}</span>
-          <input type="number" min="0" step="1" aria-label={`Stock for ${c}`} value={stock[c] ?? "0"} onChange={e => setStock({ ...stock, [c]: e.target.value })} className={field} />
-        </label>)}
-      </div>
-      <p className="mt-2 text-sm font-semibold">{chosen.length} listing{chosen.length === 1 ? "" : "s"} will be created at the price above, one per colour, with a colour chooser on the product page.</p>
+      <legend className="mb-2 text-sm font-semibold">Photo and stock for each colour</legend>
+      <table className="ops-table">
+        <thead><tr><th>Colour</th><th>Photo of this colour</th><th>Stock</th></tr></thead>
+        <tbody>{chosen.map(c => <tr key={c}>
+          <td className="whitespace-nowrap"><span className="mr-2 inline-block h-3 w-3 rounded-full border border-black/15 align-middle" style={{ background: colourSwatch(c) }} />{c}</td>
+          <td><ColourPhotoInput colour={c} /></td>
+          <td><input type="number" min="0" step="1" aria-label={`Stock for ${c}`} value={stock[c] ?? "0"} onChange={e => setStock({ ...stock, [c]: e.target.value })} className={`${field} w-24`} /></td>
+        </tr>)}</tbody>
+      </table>
+      <p className="mt-2 text-sm font-semibold">{chosen.length} listing{chosen.length === 1 ? "" : "s"} will be created at the price above and shown in the shop as one product.</p>
     </fieldset>}
   </div>;
 }

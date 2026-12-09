@@ -98,6 +98,23 @@ interface SaveResult {
   error?: string;
 }
 
+async function uploadProductImages(
+  service: ReturnType<typeof createServiceClient>,
+  files: File[],
+  folder: string,
+): Promise<{ ok: true; urls: string[] } | { ok: false; error: string }> {
+  const urls: string[] = [];
+  for (const file of files) {
+    if (file.size > 5 * 1024 * 1024) return { ok: false, error: `${file.name} is over 5 MB` };
+    const ext = file.name.split(".").pop()?.toLowerCase() ?? "jpg";
+    const path = `${folder}/${Date.now()}-${Math.random().toString(36).slice(2, 8)}.${ext}`;
+    const { error } = await service.storage.from("product-images").upload(path, file, { contentType: file.type });
+    if (error) return { ok: false, error: `Upload failed: ${error.message}` };
+    urls.push(service.storage.from("product-images").getPublicUrl(path).data.publicUrl);
+  }
+  return { ok: true, urls };
+}
+
 export async function saveProduct(
   productId: string | null,
   formData: FormData
@@ -178,26 +195,19 @@ export async function saveProduct(
   const files = formData
     .getAll("new_images")
     .filter((f): f is File => f instanceof File && f.size > 0);
+  const uploaded = await uploadProductImages(service, files, parsed.data.slug);
+  if (!uploaded.ok) return { ok: false, error: uploaded.error };
+  images.push(...uploaded.urls);
 
-  for (const file of files) {
-    if (file.size > 5 * 1024 * 1024) {
-      return { ok: false, error: `${file.name} is over 5 MB` };
-    }
-    const ext = file.name.split(".").pop()?.toLowerCase() ?? "jpg";
-    const path = `${parsed.data.slug}/${Date.now()}-${Math.random()
-      .toString(36)
-      .slice(2, 8)}.${ext}`;
-
-    const { error: uploadError } = await service.storage
-      .from("product-images")
-      .upload(path, file, { contentType: file.type });
-
-    if (uploadError) {
-      return { ok: false, error: `Upload failed: ${uploadError.message}` };
-    }
-
-    const { data } = service.storage.from("product-images").getPublicUrl(path);
-    images.push(data.publicUrl);
+  const colourPhotos = new Map<string, string[]>();
+  async function photosFor(colour: string) {
+    const cached = colourPhotos.get(colour);
+    if (cached) return cached;
+    const own = formData.getAll(`colour_image:${colour}`).filter((f): f is File => f instanceof File && f.size > 0);
+    const result = await uploadProductImages(service, own, `${parsed.data!.slug}-${modelSlug(colour)}`);
+    const urls = result.ok ? result.urls : [];
+    colourPhotos.set(colour, urls);
+    return urls;
   }
 
   const row = {
@@ -227,8 +237,18 @@ export async function saveProduct(
 
   if (matrix) {
     const groupId = randomUUID();
+    const brandId = row.brand_id
+      ?? (await service.from("brands").select("id").ilike("name", "apple").limit(1).maybeSingle()).data?.id
+      ?? null;
+    const categoryId = row.category_id
+      ?? (await service.from("categories").select("id").eq("slug", "iphone").limit(1).maybeSingle()).data?.id
+      ?? null;
+    for (const colour of matrix.colours) await photosFor(colour);
     const rows = matrix.storages.flatMap(({ storage, price }) => matrix.colours.map(colour => ({
       ...row,
+      brand_id: brandId,
+      category_id: categoryId,
+      images: [...(colourPhotos.get(colour) ?? []), ...images],
       name: `${parsed.data.name.trim()} ${storage} ${colour}`,
       slug: `${parsed.data.slug}-${storage.toLowerCase()}-${modelSlug(colour)}`,
       price,
@@ -259,8 +279,10 @@ export async function saveProduct(
 
   if (colourVariants) {
     const groupId = randomUUID();
+    for (const colour of colourVariants.colours) await photosFor(colour);
     const rows = colourVariants.colours.map(colour => ({
       ...row,
+      images: [...(colourPhotos.get(colour) ?? []), ...images],
       name: `${parsed.data.name.trim()} ${colour}`,
       slug: `${parsed.data.slug}-${modelSlug(colour)}`,
       color: colour,

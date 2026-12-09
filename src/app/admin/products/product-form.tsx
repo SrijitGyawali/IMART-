@@ -4,31 +4,10 @@ import Image from "next/image";
 import { useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { saveProduct, deleteProduct } from "../actions";
-import { ListingMode } from "./listing-mode";
+import { ListingMode, type ListingModeId } from "./listing-mode";
+import { MAX_UPLOAD_BYTES, shrinkAllImages } from "@/lib/shrink-image";
 import type { ProductDraft } from "@/lib/admin-chat";
 import type { Brand, Category, Product, Supplier } from "@/lib/types";
-
-const MAX_IMAGE_SIDE = 1600;
-const MAX_UPLOAD_BYTES = 3.8 * 1024 * 1024;
-
-async function shrinkImage(file: File): Promise<File> {
-  if (!file.type.startsWith("image/") || file.type === "image/gif" || file.type === "image/svg+xml") return file;
-  let bitmap: ImageBitmap;
-  try {
-    bitmap = await createImageBitmap(file);
-  } catch {
-    throw new Error(`${file.name} can't be read by this browser. Save it as JPG or PNG and try again.`);
-  }
-  const scale = Math.min(1, MAX_IMAGE_SIDE / Math.max(bitmap.width, bitmap.height));
-  const canvas = document.createElement("canvas");
-  canvas.width = Math.round(bitmap.width * scale);
-  canvas.height = Math.round(bitmap.height * scale);
-  canvas.getContext("2d")?.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
-  bitmap.close();
-  const blob = await new Promise<Blob | null>(resolve => canvas.toBlob(resolve, "image/webp", 0.85));
-  if (!blob || blob.size >= file.size) return file;
-  return new File([blob], file.name.replace(/\.[^.]+$/, "") + ".webp", { type: "image/webp" });
-}
 
 function slugify(value: string): string {
   return value
@@ -47,7 +26,6 @@ export function ProductForm({
   categories,
   brands,
   suppliers,
-  allProducts,
 }: {
   product: Product | null;
   draft?: ProductDraft;
@@ -55,7 +33,7 @@ export function ProductForm({
   categories: Category[];
   brands: Brand[];
   suppliers: Pick<Supplier, "id" | "name">[];
-  allProducts: Pick<Product, "id" | "name" | "color" | "storage">[];
+  allProducts?: Pick<Product, "id" | "name" | "color" | "storage">[];
 }) {
   const router = useRouter();
   const [pending, startTransition] = useTransition();
@@ -64,6 +42,8 @@ export function ProductForm({
     product?.images ?? []
   );
   const [slugTouched, setSlugTouched] = useState(!!product);
+  const [mode, setMode] = useState<ListingModeId>("single");
+  const multi = !product && (mode === "matrix" || mode === "colours");
   const slugRef = useRef<HTMLInputElement>(null);
   const draftBrand = brands.find(brand => brand.name.toLowerCase() === draft?.brand?.toLowerCase());
   const draftCategory = categories.find(category => category.name.toLowerCase() === draft?.category?.toLowerCase());
@@ -83,17 +63,15 @@ export function ProductForm({
     if (draft) formData.delete("active");
 
     startTransition(async () => {
-      const files = formData.getAll("new_images").filter((f): f is File => f instanceof File && f.size > 0);
-      formData.delete("new_images");
+      let uploadBytes = 0;
       try {
-        for (const file of files) formData.append("new_images", await shrinkImage(file));
+        uploadBytes = await shrinkAllImages(formData);
       } catch (err) {
         setError(err instanceof Error ? err.message : "An image couldn't be prepared.");
         return;
       }
-      const uploadBytes = formData.getAll("new_images").reduce((sum, f) => sum + (f instanceof File ? f.size : 0), 0);
       if (uploadBytes > MAX_UPLOAD_BYTES) {
-        setError("These images are too large to upload together. Add fewer images at a time.");
+        setError("These photos are too large to upload together. Use fewer or smaller photos.");
         return;
       }
       const result = await saveProduct(product?.id ?? null, formData);
@@ -158,7 +136,7 @@ export function ProductForm({
           />
         </div>
       </div>
-      {!product && <ListingMode />}
+      {!product && <ListingMode mode={mode} onChange={setMode} />}
 
       <div className="grid gap-5 sm:grid-cols-3">
         <div>
@@ -228,113 +206,31 @@ export function ProductForm({
         </div>
       </div>
 
-      <div className="grid gap-5 sm:grid-cols-3">
-        <div>
-          <label htmlFor="brand_id" className="mb-1.5 block text-sm">
-            Brand
-          </label>
-          <select
-            id="brand_id"
-            name="brand_id"
-            defaultValue={product?.brand_id ?? draftBrand?.id ?? ""}
-            className={inputClass}
-          >
-            <option value="">— None —</option>
-            {brands.map((b) => (
-              <option key={b.id} value={b.id}>
-                {b.name}
-              </option>
-            ))}
-          </select>
-        </div>
-        <div>
-          <label htmlFor="model" className="mb-1.5 block text-sm">
-            Model
-          </label>
-          <input
-            id="model"
-            name="model"
-            defaultValue={product?.model ?? draft?.model}
-            placeholder="15 Pro Max"
-            className={inputClass}
-          />
-        </div>
-        <div>
-          <label htmlFor="color" className="mb-1.5 block text-sm">
-            Color
-          </label>
-          <input
-            id="color"
-            name="color"
-            defaultValue={product?.color ?? draft?.color}
-            placeholder="Natural Titanium"
-            className={inputClass}
-          />
-        </div>
-        <div>
-          <label htmlFor="storage" className="mb-1.5 block text-sm">
-            Storage
-          </label>
-          <input
-            id="storage"
-            name="storage"
-            defaultValue={product?.storage ?? draft?.storage}
-            placeholder="256GB"
-            className={inputClass}
-          />
-        </div>
-        <div>
-          <label htmlFor="ram" className="mb-1.5 block text-sm">
-            RAM
-          </label>
-          <input
-            id="ram"
-            name="ram"
-            defaultValue={product?.ram}
-            placeholder="8GB"
-            className={inputClass}
-          />
-        </div>
-        <div>
-          <label htmlFor="warranty_months" className="mb-1.5 block text-sm">
-            Warranty (months)
-          </label>
-          <input
-            id="warranty_months"
-            name="warranty_months"
-            type="number"
-            min="0"
-            step="1"
-            defaultValue={product?.warranty_months ?? 0}
-            className={inputClass}
-          />
-        </div>
-      </div>
+      <input type="hidden" name="color" value={product?.color ?? ""} />
+      <input type="hidden" name="storage" value={product?.storage ?? ""} />
+      <input type="hidden" name="ram" value={product?.ram ?? ""} />
+      <input type="hidden" name="sku" value={product?.sku ?? ""} />
+      <input type="hidden" name="barcode" value={product?.barcode ?? ""} />
+      {product?.imei_tracked && <input type="hidden" name="imei_tracked" value="on" />}
+      <input type="hidden" name="specifications" value={product?.specifications && Object.keys(product.specifications).length > 0 ? JSON.stringify(product.specifications) : draftSpecs?.length ? JSON.stringify(Object.fromEntries(draftSpecs)) : ""} />
 
-      <div className="grid gap-5 sm:grid-cols-2">
+      <div className="grid gap-5 sm:grid-cols-3">
+        {mode !== "matrix" || product ? <>
+          <div>
+            <label htmlFor="brand_id" className="mb-1.5 block text-sm">Brand</label>
+            <select id="brand_id" name="brand_id" defaultValue={product?.brand_id ?? draftBrand?.id ?? ""} className={inputClass}>
+              <option value="">— None —</option>
+              {brands.map(b => <option key={b.id} value={b.id}>{b.name}</option>)}
+            </select>
+          </div>
+          <div>
+            <label htmlFor="model" className="mb-1.5 block text-sm">Model <span className="text-muted">(optional)</span></label>
+            <input id="model" name="model" defaultValue={product?.model?.trim() ?? draft?.model} placeholder="iPhone 16" className={inputClass} />
+          </div>
+        </> : null}
         <div>
-          <label htmlFor="sku" className="mb-1.5 block text-sm">
-            SKU
-          </label>
-          <input
-            id="sku"
-            name="sku"
-            defaultValue={product?.sku ?? draft?.sku ?? ""}
-            placeholder="IPH15PM-256-TIT"
-            className={inputClass}
-          />
-        </div>
-        <div>
-          <label htmlFor="barcode" className="mb-1.5 block text-sm">
-            Barcode
-          </label>
-          <input
-            id="barcode"
-            name="barcode"
-            defaultValue={product?.barcode ?? ""}
-            placeholder="8901234567890"
-            className={inputClass}
-          />
+          <label htmlFor="warranty_months" className="mb-1.5 block text-sm">Warranty (months)</label>
+          <input id="warranty_months" name="warranty_months" type="number" min="0" step="1" defaultValue={product?.warranty_months ?? (draft ? 0 : 12)} className={inputClass} />
         </div>
       </div>
 
@@ -388,46 +284,6 @@ export function ProductForm({
         </div>
       </div>
 
-      <label className="flex items-center gap-2 text-sm">
-        <input
-          type="checkbox"
-          name="imei_tracked"
-          defaultChecked={product?.imei_tracked ?? false}
-          className="h-4 w-4 accent-[#0071E3]"
-        />
-        Track by IMEI (each unit sold individually — e.g. phones)
-      </label>
-
-      <div>
-        <label htmlFor="variant_of" className="mb-1.5 block text-sm">
-          Link as a colour/storage variant of
-        </label>
-        <select id="variant_of" name="variant_of" defaultValue="" className={inputClass}>
-          <option value="">— Not a variant —</option>
-          {allProducts
-            .filter((p) => p.id !== product?.id)
-            .map((p) => (
-              <option key={p.id} value={p.id}>
-                {p.name}
-                {p.color || p.storage
-                  ? ` (${[p.color, p.storage].filter(Boolean).join(", ")})`
-                  : ""}
-              </option>
-            ))}
-        </select>
-        <p className="mt-1 text-xs text-muted">
-          Pick the product this is the same item in a different colour or
-          storage of. The store will show a colour/size switcher on the
-          product page.
-          {product?.product_group_id && (
-            <span className="block">
-              This product is already linked to a variant group — only set
-              this if you want to link it somewhere else.
-            </span>
-          )}
-        </p>
-      </div>
-
       <div>
         <label htmlFor="description" className="mb-1.5 block text-sm">
           Description
@@ -440,24 +296,6 @@ export function ProductForm({
           placeholder="Condition, warranty, what's included…"
           className={inputClass}
         />
-      </div>
-
-      <div>
-        <label htmlFor="specifications" className="mb-1.5 block text-sm">
-          Specifications
-        </label>
-        <textarea
-          id="specifications"
-          name="specifications"
-          rows={5}
-          maxLength={12000}
-          defaultValue={product?.specifications && Object.keys(product.specifications).length > 0
-            ? JSON.stringify(product.specifications, null, 2)
-            : draftSpecs?.length ? JSON.stringify(Object.fromEntries(draftSpecs), null, 2) : ""}
-          placeholder={'{ "Display": "6.1-inch OLED", "Refresh rate": "120 Hz" }'}
-          className={inputClass}
-        />
-        <p className="mt-1 text-xs text-muted">Optional JSON object with text labels and values.</p>
       </div>
 
       {keptImages.length > 0 && (
@@ -494,7 +332,7 @@ export function ProductForm({
 
       <div>
         <label htmlFor="new_images" className="mb-1.5 block text-sm">
-          {keptImages.length > 0 ? "Add more images" : "Images"}
+          {multi ? "Extra photos (optional)" : keptImages.length > 0 ? "Add more images" : "Images"}
         </label>
         <input
           id="new_images"
@@ -505,7 +343,7 @@ export function ProductForm({
           className="w-full rounded-xl border border-dashed border-border bg-surface px-4 py-6 text-sm text-muted file:mr-4 file:rounded-full file:border-0 file:bg-accent file:px-4 file:py-1.5 file:text-sm file:font-semibold file:text-white"
         />
         <p className="mt-1 text-xs text-muted">
-          JPG, PNG or WebP. Large photos are resized automatically. First image is the cover.
+          {multi ? "Optional photos shown after each colour's own photo, such as a group photo of all colours or the box." : "JPG, PNG or WebP. Large photos are resized automatically. First image is the cover."}
         </p>
       </div>
 

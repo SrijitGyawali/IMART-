@@ -34,7 +34,7 @@ export default async function EditProductPage({
 
   if (!product) notFound();
   const { data: siblingRows } = product.product_group_id
-    ? await supabase.from("products").select("id,name,color,storage,price,stock").eq("product_group_id", product.product_group_id).neq("id", product.id).order("price")
+    ? await supabase.from("products").select("id,name,color,storage,price,stock,images").eq("product_group_id", product.product_group_id).neq("id", product.id).order("price")
     : { data: [] };
 
   return (
@@ -57,7 +57,7 @@ export default async function EditProductPage({
         <StockAdjust productId={product.id} stock={product.stock} />
       </section>
       <VariantsPanel
-        product={{ id: product.id, model: product.model ?? null, color: product.color ?? null, storage: product.storage ?? null, price: product.price }}
+        product={{ id: product.id, name: product.name, model: product.model ?? null, color: product.color ?? null, storage: product.storage ?? null, price: product.price, stock: product.stock, images: product.images ?? [] }}
         siblings={siblingRows ?? []}
       />
       <ProductForm
