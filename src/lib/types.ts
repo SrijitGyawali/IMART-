@@ -28,6 +28,7 @@ export interface PublicProduct {
   product_group_id?: string | null;
   compare_at_price?: number | null;
   specifications?: Record<string, string>;
+  phone_photos?: Record<string, string>;
   variant_count?: number;
   variant_colours?: string[];
   variant_storages?: string[];
