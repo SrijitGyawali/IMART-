@@ -19,6 +19,7 @@ migration runner wired up yet, so this is manual for now.
 | 11 | `11_repair_part_suppliers.sql` | Supplier for each repair part |
 | 12 | `12_storefront_product_groups.sql` | `storefront_products` view: one card per product, with colour and storage variants grouped |
 | 13 | `13_apple_categories.sql` | MacBook, iPad, Apple Watch, AirPods and Mac desktop categories |
+| 14 | `14_phone_case_photos.sql` | Photos of a case on each iPhone colour (`products.phone_photos`) |
 
 After running file 3, insert your admin user into `staff_profiles` — see the
 comment at the bottom of that file for the exact statement (you need your
