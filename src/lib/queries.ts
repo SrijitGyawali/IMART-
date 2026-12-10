@@ -201,7 +201,7 @@ export async function getHomeCollection(featured = false): Promise<PublicProduct
 export async function getProductBySlug(slug: string): Promise<PublicProduct | null> {
   const supabase = createPublicClient();
   const { rows } = await readPublicProducts(columns =>
-    supabase.from("products").select(columns).eq("slug", slug).eq("active", true).limit(1),
+    supabase.from("products").select(`${columns},phone_photos`).eq("slug", slug).eq("active", true).limit(1),
   );
   return rows[0] ?? null;
 }
