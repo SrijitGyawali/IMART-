@@ -45,7 +45,8 @@ export function ProductForm({
   const [slugTouched, setSlugTouched] = useState(!!product);
   const [mode, setMode] = useState<ListingModeId>(draft ? "single" : "matrix");
   const applePicker = !product && mode === "matrix";
-  const multi = !product && (mode === "matrix" || mode === "colours");
+  const multi = !product && (mode === "matrix" || mode === "colours" || mode === "case");
+  const addingCase = !product && mode === "case";
   const nameRef = useRef<HTMLInputElement>(null);
   const autoName = useRef("");
   const slugRef = useRef<HTMLInputElement>(null);
@@ -199,7 +200,7 @@ export function ProductForm({
             className={inputClass}
           />
         </div>}
-        <div>
+        {!addingCase && <div>
           <label htmlFor="category_id" className="mb-1.5 block text-sm">
             Category
           </label>
@@ -216,7 +217,7 @@ export function ProductForm({
               </option>
             ))}
           </select>
-        </div>
+        </div>}
       </div>}
 
       <input type="hidden" name="color" value={product?.color ?? draft?.color ?? ""} />
@@ -235,10 +236,10 @@ export function ProductForm({
               {brands.map(b => <option key={b.id} value={b.id}>{b.name}</option>)}
             </select>
           </div>
-          <div>
+          {!addingCase && <div>
             <label htmlFor="model" className="mb-1.5 block text-sm">Model <span className="text-muted">(optional)</span></label>
             <input id="model" name="model" defaultValue={product?.model?.trim() ?? draft?.model} placeholder="iPhone 16" className={inputClass} />
-          </div>
+          </div>}
       </div>}
 
       <div>
@@ -300,7 +301,7 @@ export function ProductForm({
           className="w-full rounded-xl border border-dashed border-border bg-surface px-4 py-6 text-sm text-muted file:mr-4 file:rounded-full file:border-0 file:bg-accent file:px-4 file:py-1.5 file:text-sm file:font-semibold file:text-white"
         />
         <p className="mt-1 text-xs text-muted">
-          {multi ? "Optional photos shown after each colour's own photo, such as a group photo of all colours or the box." : "JPG, PNG or WebP. Large photos are resized automatically. First image is the cover."}
+          {multi ? "Optional photos shown after the colour photos, such as a group photo or the box." : "JPG, PNG or WebP. Large photos are resized automatically. First image is the cover."}
         </p>
       </div>
 
