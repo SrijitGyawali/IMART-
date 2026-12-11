@@ -3,6 +3,7 @@
 import { randomUUID } from "crypto";
 import { revalidatePath } from "next/cache";
 import { createServiceClient } from "@/lib/supabase/server";
+import { uploadProductImages } from "@/lib/supabase/product-images";
 import { getStorefrontStaff, storefrontAccessMessage } from "../content/staff";
 import { isStorefrontId } from "@/lib/storefront/validation";
 import { modelCode, modelSlug } from "@/lib/iphone-models";
@@ -16,12 +17,9 @@ type Service = ReturnType<typeof createServiceClient>;
 const clean = (v: unknown, max = 40) => (typeof v === "string" ? v.trim().slice(0, max) : "");
 
 async function upload(service: Service, file: File, folder: string) {
-  if (file.size > 5 * 1024 * 1024) throw new Error(`${file.name} is over 5 MB`);
-  const ext = file.name.split(".").pop()?.toLowerCase() ?? "jpg";
-  const path = `${folder}/${Date.now()}-${Math.random().toString(36).slice(2, 8)}.${ext}`;
-  const { error } = await service.storage.from("product-images").upload(path, file, { contentType: file.type });
-  if (error) throw new Error(`Upload failed: ${error.message}`);
-  return service.storage.from("product-images").getPublicUrl(path).data.publicUrl;
+  const result = await uploadProductImages(service, [file], folder);
+  if (!result.ok) throw new Error(result.error);
+  return result.urls[0];
 }
 
 function fileOf(formData: FormData, key: string) {
@@ -58,16 +56,18 @@ export async function addProductVariants(productId: string, formData: FormData):
   const keepColour = clean(input.keepColour);
   const keepStorage = clean(input.keepStorage, 60);
   const { data: linked } = product.product_group_id
-    ? await service.from("products").select("color,storage,images").eq("product_group_id", product.product_group_id).neq("id", productId)
+    ? await service.from("products").select("model,color,storage,images,phone_photos").eq("product_group_id", product.product_group_id).neq("id", productId)
     : { data: [] };
-  const others = linked ?? [];
+  const others = (linked ?? []).filter(o => (o.model ?? "").trim() === (product.model ?? "").trim());
   const own: string[] = product.images ?? [];
   const sameColour = (a: string | null, b: string | null) => (a ?? "").trim().toLowerCase() === (b ?? "").trim().toLowerCase();
+  const onPhones: string[] = Object.values(product.phone_photos ?? {});
+  const general = own.filter(url => !onPhones.includes(url));
   const shared = others.length && product.color
-    ? own.filter(url => others.some(o => !sameColour(o.color, product.color) && (o.images ?? []).includes(url)))
-    : own;
+    ? general.filter(url => others.some(o => !sameColour(o.color, product.color) && (o.images ?? []).includes(url)))
+    : general;
 
-  const picked = others.length ? undefined : findAppleModel(clean(input.model, 80));
+  const picked = linked?.length ? undefined : findAppleModel(clean(input.model, 80));
   if (picked) {
     const [{ data: category }, { data: brand }] = await Promise.all([
       service.from("categories").select("id").eq("slug", picked.family.categorySlug).limit(1).maybeSingle(),
@@ -110,7 +110,8 @@ export async function addProductVariants(productId: string, formData: FormData):
     const copy: Record<string, unknown> = { ...product };
     for (const k of ["id", "created_at", "updated_at", "on_sale"]) delete copy[k];
     const photo = photos.get(colour);
-    const twin = sameColour(colour, keepColour) ? own : others.find(o => sameColour(o.color, colour))?.images;
+    const twinRow = sameColour(colour, keepColour) ? product : others.find(o => sameColour(o.color, colour));
+    const twin: string[] | undefined = twinRow?.images ?? undefined;
     rows.push({
       ...copy,
       color: colour,
@@ -118,6 +119,7 @@ export async function addProductVariants(productId: string, formData: FormData):
       price,
       stock,
       name: variantName(colour, storage),
+      phone_photos: twinRow?.phone_photos ?? {},
       images: photo ? [photo, ...shared] : twin ?? shared,
       compare_at_price: product.compare_at_price && product.compare_at_price > price ? product.compare_at_price : null,
       slug: `${baseSlug}-${[storage, colour].filter(Boolean).map(modelSlug).join("-")}`.slice(0, 120),
@@ -136,7 +138,7 @@ export async function addProductVariants(productId: string, formData: FormData):
     category_id: product.category_id,
     brand_id: product.brand_id,
     ...(others.length ? {} : { name: variantName(keepColour, keepStorage) }),
-    ...(ownPhoto ? { images: [ownPhoto, ...shared] } : {}),
+    ...(ownPhoto ? { images: [ownPhoto, ...own] } : {}),
   }).eq("id", productId);
   if (selfError) return { ok: false, error: "Could not update this product." };
 
@@ -158,7 +160,7 @@ export async function setVariantPhoto(productId: string, formData: FormData): Pr
   if (!file) return { ok: false, error: "Choose a photo." };
 
   const service = createServiceClient();
-  const { data: product } = await service.from("products").select("id,slug,color,model,images,product_group_id").eq("id", productId).single();
+  const { data: product } = await service.from("products").select("id,slug,color,model,images,phone_photos,product_group_id").eq("id", productId).single();
   if (!product) return { ok: false, error: "Product not found." };
 
   let url: string;
@@ -169,7 +171,7 @@ export async function setVariantPhoto(productId: string, formData: FormData): Pr
   }
 
   const { data: linked } = product.product_group_id
-    ? await service.from("products").select("id,color,model,images").eq("product_group_id", product.product_group_id).neq("id", productId)
+    ? await service.from("products").select("id,color,model,images,phone_photos").eq("product_group_id", product.product_group_id).neq("id", productId)
     : { data: [] };
   const others = linked ?? [];
   const same = (a: string | null, b: string | null) => (a ?? "").trim().toLowerCase() === (b ?? "").trim().toLowerCase();
@@ -178,7 +180,7 @@ export async function setVariantPhoto(productId: string, formData: FormData): Pr
 
   for (const item of [product, ...twins]) {
     const images: string[] = item.images ?? [];
-    const keepFirst = !others.length || rest.some(o => (o.images ?? []).includes(images[0]));
+    const keepFirst = !others.length || Object.values(item.phone_photos ?? {}).includes(images[0]) || rest.some(o => (o.images ?? []).includes(images[0]));
     const { error } = await service.from("products").update({ images: [url, ...(keepFirst ? images : images.slice(1))] }).eq("id", item.id);
     if (error) return { ok: false, error: "Could not save the photo." };
   }
