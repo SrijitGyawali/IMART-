@@ -9,6 +9,8 @@ import { getStorefrontStaff, storefrontAccessMessage, storefrontWriteError } fro
 import { isStorefrontId } from "@/lib/storefront/validation";
 import { isIphoneModel, listingName, modelCode, modelSlug } from "@/lib/iphone-models";
 import { findAppleModel } from "@/lib/apple-catalog";
+import { caseName, phonePhotoField, photoGroups } from "@/lib/phone-cases";
+import { filesIn, uploadProductImages } from "@/lib/supabase/product-images";
 
 type VariantMatrix = { model: string; categorySlug: string; colours: string[]; storages: { storage: string; price: number }[]; stock: Record<string, number> };
 
@@ -26,6 +28,27 @@ function readColourVariants(raw: FormDataEntryValue | null): { colours: string[]
       stock[c] = Number.isFinite(n) && n >= 0 && n <= 100000 ? n : 0;
     }
     return { colours, stock };
+  } catch {
+    return "invalid";
+  }
+}
+
+function readPhoneCase(raw: FormDataEntryValue | null): { models: string[]; colours: string[]; stock: Record<string, number> } | null | "invalid" {
+  if (typeof raw !== "string" || !raw.trim()) return null;
+  try {
+    const data = JSON.parse(raw) as { models?: unknown; colours?: unknown; stock?: unknown };
+    if (!Array.isArray(data.models) || !Array.isArray(data.colours)) return "invalid";
+    const models = [...new Set(data.models.filter(isIphoneModel))];
+    const colours = [...new Set(data.colours.filter((c): c is string => typeof c === "string").map(c => c.replace(/\|/g, " ").trim()).filter(c => c && c.length <= 40))];
+    const versions = colours.length || 1;
+    if (!models.length || models.length * versions > 120) return "invalid";
+    const stockIn = (data.stock && typeof data.stock === "object" ? data.stock : {}) as Record<string, unknown>;
+    const stock: Record<string, number> = {};
+    for (const c of colours.length ? colours : [""]) for (const m of models) {
+      const n = Math.trunc(Number(stockIn[`${c}|${m}`] ?? 0));
+      stock[`${c}|${m}`] = Number.isFinite(n) && n >= 0 && n <= 100000 ? n : 0;
+    }
+    return { models, colours, stock };
   } catch {
     return "invalid";
   }
@@ -99,23 +122,6 @@ interface SaveResult {
   error?: string;
 }
 
-async function uploadProductImages(
-  service: ReturnType<typeof createServiceClient>,
-  files: File[],
-  folder: string,
-): Promise<{ ok: true; urls: string[] } | { ok: false; error: string }> {
-  const urls: string[] = [];
-  for (const file of files) {
-    if (file.size > 5 * 1024 * 1024) return { ok: false, error: `${file.name} is over 5 MB` };
-    const ext = file.name.split(".").pop()?.toLowerCase() ?? "jpg";
-    const path = `${folder}/${Date.now()}-${Math.random().toString(36).slice(2, 8)}.${ext}`;
-    const { error } = await service.storage.from("product-images").upload(path, file, { contentType: file.type });
-    if (error) return { ok: false, error: `Upload failed: ${error.message}` };
-    urls.push(service.storage.from("product-images").getPublicUrl(path).data.publicUrl);
-  }
-  return { ok: true, urls };
-}
-
 export async function saveProduct(
   productId: string | null,
   formData: FormData
@@ -128,6 +134,9 @@ export async function saveProduct(
   const colourVariants = productId || matrix ? null : readColourVariants(formData.get("colour_variants"));
   if (colourVariants === "invalid") return { ok: false, error: "Choose at least one colour." };
   if (colourVariants) formData.set("stock", "0");
+  const phoneCase = productId || matrix || colourVariants ? null : readPhoneCase(formData.get("phone_case"));
+  if (phoneCase === "invalid") return { ok: false, error: "Choose which iPhone this case is for." };
+  if (phoneCase) formData.set("stock", "0");
   if (matrix) {
     formData.set("price", String(Math.min(...matrix.storages.map(s => s.price))));
     formData.set("stock", "0");
@@ -193,16 +202,13 @@ export async function saveProduct(
     images = [];
   }
 
-  const files = formData
-    .getAll("new_images")
-    .filter((f): f is File => f instanceof File && f.size > 0);
-  const uploaded = await uploadProductImages(service, files, parsed.data.slug);
+  const uploaded = await uploadProductImages(service, filesIn(formData, "new_images"), parsed.data.slug);
   if (!uploaded.ok) return { ok: false, error: uploaded.error };
   images.push(...uploaded.urls);
 
   const colourPhotos = new Map<string, string[]>();
   async function uploadColourPhotos(colour: string): Promise<string | null> {
-    const own = formData.getAll(`colour_image:${colour}`).filter((f): f is File => f instanceof File && f.size > 0);
+    const own = filesIn(formData, `colour_image:${colour}`);
     const result = await uploadProductImages(service, own, `${parsed.data!.slug}-${modelSlug(colour)}`);
     if (!result.ok) return `${colour} photo: ${result.error}`;
     colourPhotos.set(colour, result.urls);
@@ -304,6 +310,53 @@ export async function saveProduct(
           : "A listing with one of these web addresses already exists. Change the slug and try again." };
       }
       return { ok: false, error: storefrontWriteError(colourError.code, "Could not create the listings. Try again.") };
+    }
+    revalidatePath("/admin/products");
+    revalidatePath("/products");
+    revalidatePath("/");
+    return { ok: true };
+  }
+
+  if (phoneCase) {
+    const groupId = randomUUID();
+    const categoryId = row.category_id
+      ?? (await service.from("categories").select("id").eq("slug", "cases").limit(1).maybeSingle()).data?.id
+      ?? null;
+    const rows: (typeof row & { phone_photos: Record<string, string>; stock: number; active: boolean })[] = [];
+    for (const caseColour of phoneCase.colours.length ? phoneCase.colours : [""]) {
+      for (const group of photoGroups(phoneCase.models)) {
+        const phonePhotos: Record<string, string> = {};
+        for (const phoneColour of group.colours) {
+          const result = await uploadProductImages(service, filesIn(formData, phonePhotoField(caseColour, group.key, phoneColour)).slice(0, 1), `${parsed.data.slug}-${modelSlug(phoneColour)}`);
+          if (!result.ok) return { ok: false, error: `${phoneColour} iPhone photo: ${result.error}` };
+          if (result.urls[0]) phonePhotos[phoneColour] = result.urls[0];
+        }
+        for (const model of group.models) {
+          const nameColour = phoneCase.colours.length > 1 ? caseColour : "";
+          rows.push({
+            ...row,
+            name: caseName(parsed.data.name, model, nameColour),
+            slug: [parsed.data.slug, phoneCase.models.length > 1 ? modelSlug(model) : "", modelSlug(nameColour)].filter(Boolean).join("-"),
+            category_id: categoryId,
+            model,
+            color: caseColour,
+            storage: "",
+            sku: null,
+            barcode: null,
+            images: [...Object.values(phonePhotos), ...images],
+            phone_photos: phonePhotos,
+            product_group_id: groupId,
+            stock: phoneCase.stock[`${caseColour}|${model}`] ?? 0,
+            active: parsed.data.active,
+          });
+        }
+      }
+    }
+    const { error: caseError } = await service.from("products").insert(rows);
+    if (caseError) {
+      return { ok: false, error: caseError.code === "23505"
+        ? "A product with this web address already exists. Change the name or the web address and try again."
+        : storefrontWriteError(caseError.code, "Could not create the case. Try again.") };
     }
     revalidatePath("/admin/products");
     revalidatePath("/products");
