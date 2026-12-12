@@ -6,6 +6,7 @@ import { useRouter } from "next/navigation";
 import { saveProduct, deleteProduct } from "../actions";
 import { ListingMode, type ListingModeId } from "./listing-mode";
 import { MAX_UPLOAD_BYTES, shrinkAllImages } from "@/lib/shrink-image";
+import { appleProductName } from "@/lib/apple-catalog";
 import type { ProductDraft } from "@/lib/admin-chat";
 import type { Brand, Category, Product, Supplier } from "@/lib/types";
 
@@ -42,8 +43,11 @@ export function ProductForm({
     product?.images ?? []
   );
   const [slugTouched, setSlugTouched] = useState(!!product);
-  const [mode, setMode] = useState<ListingModeId>("single");
+  const [mode, setMode] = useState<ListingModeId>(draft ? "single" : "matrix");
+  const applePicker = !product && mode === "matrix";
   const multi = !product && (mode === "matrix" || mode === "colours");
+  const nameRef = useRef<HTMLInputElement>(null);
+  const autoName = useRef("");
   const slugRef = useRef<HTMLInputElement>(null);
   const draftBrand = brands.find(brand => brand.name.toLowerCase() === draft?.brand?.toLowerCase());
   const draftCategory = categories.find(category => category.name.toLowerCase() === draft?.category?.toLowerCase());
@@ -53,6 +57,14 @@ export function ProductForm({
     if (!slugTouched && slugRef.current) {
       slugRef.current.value = slugify(e.target.value);
     }
+  }
+
+  function handleModel(model: string) {
+    const input = nameRef.current;
+    if (!input || (input.value.trim() && input.value !== autoName.current)) return;
+    autoName.current = appleProductName(model);
+    input.value = autoName.current;
+    if (!slugTouched && slugRef.current) slugRef.current.value = slugify(autoName.current);
   }
 
   function handleSubmit(e: React.FormEvent<HTMLFormElement>) {
@@ -104,6 +116,7 @@ export function ProductForm({
 
   return (
     <form onSubmit={handleSubmit} className="space-y-5 pb-16">
+      {!product && <ListingMode mode={mode} onChange={setMode} onModel={handleModel} />}
       <div className="grid gap-5 sm:grid-cols-2">
         <div>
           <label htmlFor="name" className="mb-1.5 block text-sm">
@@ -112,16 +125,17 @@ export function ProductForm({
           <input
             id="name"
             name="name"
+            ref={nameRef}
             required
             defaultValue={product?.name ?? draft?.name}
             onChange={handleNameChange}
-            placeholder="iPhone 15 Pro Max 256GB"
+            placeholder="Product name"
             className={inputClass}
           />
         </div>
         <div>
           <label htmlFor="slug" className="mb-1.5 block text-sm">
-            Slug <span className="text-muted">(URL)</span>
+            Web address <span className="text-muted">(fills in by itself)</span>
           </label>
           <input
             id="slug"
@@ -131,14 +145,13 @@ export function ProductForm({
             defaultValue={product?.slug ?? (draft ? slugify(draft.name) : undefined)}
             onChange={() => setSlugTouched(true)}
             pattern="[a-z0-9]+(-[a-z0-9]+)*"
-            placeholder="iphone-15-pro-max-256gb"
+            placeholder="product-name"
             className={inputClass}
           />
         </div>
       </div>
-      {!product && <ListingMode mode={mode} onChange={setMode} />}
 
-      <div className="grid gap-5 sm:grid-cols-3">
+      {!applePicker && <div className="grid gap-5 sm:grid-cols-3">
         <div>
           <label htmlFor="price" className="mb-1.5 block text-sm">
             Price (Rs.)
@@ -204,18 +217,17 @@ export function ProductForm({
             ))}
           </select>
         </div>
-      </div>
+      </div>}
 
-      <input type="hidden" name="color" value={product?.color ?? ""} />
-      <input type="hidden" name="storage" value={product?.storage ?? ""} />
+      <input type="hidden" name="color" value={product?.color ?? draft?.color ?? ""} />
+      <input type="hidden" name="storage" value={product?.storage ?? draft?.storage ?? ""} />
       <input type="hidden" name="ram" value={product?.ram ?? ""} />
-      <input type="hidden" name="sku" value={product?.sku ?? ""} />
+      <input type="hidden" name="sku" value={product?.sku ?? draft?.sku ?? ""} />
       <input type="hidden" name="barcode" value={product?.barcode ?? ""} />
       {product?.imei_tracked && <input type="hidden" name="imei_tracked" value="on" />}
       <input type="hidden" name="specifications" value={product?.specifications && Object.keys(product.specifications).length > 0 ? JSON.stringify(product.specifications) : draftSpecs?.length ? JSON.stringify(Object.fromEntries(draftSpecs)) : ""} />
 
-      <div className="grid gap-5 sm:grid-cols-3">
-        {mode !== "matrix" || product ? <>
+      {!applePicker && <div className="grid gap-5 sm:grid-cols-3">
           <div>
             <label htmlFor="brand_id" className="mb-1.5 block text-sm">Brand</label>
             <select id="brand_id" name="brand_id" defaultValue={product?.brand_id ?? draftBrand?.id ?? ""} className={inputClass}>
@@ -227,66 +239,11 @@ export function ProductForm({
             <label htmlFor="model" className="mb-1.5 block text-sm">Model <span className="text-muted">(optional)</span></label>
             <input id="model" name="model" defaultValue={product?.model?.trim() ?? draft?.model} placeholder="iPhone 16" className={inputClass} />
           </div>
-        </> : null}
-        <div>
-          <label htmlFor="warranty_months" className="mb-1.5 block text-sm">Warranty (months)</label>
-          <input id="warranty_months" name="warranty_months" type="number" min="0" step="1" defaultValue={product?.warranty_months ?? (draft ? 0 : 12)} className={inputClass} />
-        </div>
-      </div>
-
-      <div className="grid gap-5 sm:grid-cols-3">
-        <div>
-          <label htmlFor="purchase_price" className="mb-1.5 block text-sm">
-            Purchase price (Rs.)
-          </label>
-          <input
-            id="purchase_price"
-            name="purchase_price"
-            type="number"
-            min="0"
-            step="1"
-            defaultValue={product?.purchase_price ?? 0}
-            className={inputClass}
-          />
-          <p className="mt-1 text-xs text-muted">Used for profit reports</p>
-        </div>
-        <div>
-          <label htmlFor="min_stock" className="mb-1.5 block text-sm">
-            Low stock threshold
-          </label>
-          <input
-            id="min_stock"
-            name="min_stock"
-            type="number"
-            min="0"
-            step="1"
-            defaultValue={product?.min_stock ?? 2}
-            className={inputClass}
-          />
-        </div>
-        <div>
-          <label htmlFor="supplier_id" className="mb-1.5 block text-sm">
-            Supplier
-          </label>
-          <select
-            id="supplier_id"
-            name="supplier_id"
-            defaultValue={product?.supplier_id ?? ""}
-            className={inputClass}
-          >
-            <option value="">— None —</option>
-            {suppliers.map((s) => (
-              <option key={s.id} value={s.id}>
-                {s.name}
-              </option>
-            ))}
-          </select>
-        </div>
-      </div>
+      </div>}
 
       <div>
         <label htmlFor="description" className="mb-1.5 block text-sm">
-          Description
+          Description {applePicker && <span className="text-muted">(optional)</span>}
         </label>
         <textarea
           id="description"
@@ -346,6 +303,63 @@ export function ProductForm({
           {multi ? "Optional photos shown after each colour's own photo, such as a group photo of all colours or the box." : "JPG, PNG or WebP. Large photos are resized automatically. First image is the cover."}
         </p>
       </div>
+
+      <details open={Boolean(product)} className="rounded-xl border border-border bg-white p-4">
+        <summary className="cursor-pointer text-sm font-semibold">Warranty, cost and supplier <span className="font-normal text-muted">(optional)</span></summary>
+        <div className="mt-4 grid gap-5 sm:grid-cols-2">
+        <div>
+          <label htmlFor="warranty_months" className="mb-1.5 block text-sm">Warranty (months)</label>
+          <input id="warranty_months" name="warranty_months" type="number" min="0" step="1" defaultValue={product?.warranty_months ?? (draft ? 0 : 12)} className={inputClass} />
+        </div>
+        <div>
+          <label htmlFor="purchase_price" className="mb-1.5 block text-sm">
+            Purchase price (Rs.)
+          </label>
+          <input
+            id="purchase_price"
+            name="purchase_price"
+            type="number"
+            min="0"
+            step="1"
+            defaultValue={product?.purchase_price ?? 0}
+            className={inputClass}
+          />
+          <p className="mt-1 text-xs text-muted">Used for profit reports</p>
+        </div>
+        <div>
+          <label htmlFor="min_stock" className="mb-1.5 block text-sm">
+            Low stock threshold
+          </label>
+          <input
+            id="min_stock"
+            name="min_stock"
+            type="number"
+            min="0"
+            step="1"
+            defaultValue={product?.min_stock ?? 2}
+            className={inputClass}
+          />
+        </div>
+        <div>
+          <label htmlFor="supplier_id" className="mb-1.5 block text-sm">
+            Supplier
+          </label>
+          <select
+            id="supplier_id"
+            name="supplier_id"
+            defaultValue={product?.supplier_id ?? ""}
+            className={inputClass}
+          >
+            <option value="">— None —</option>
+            {suppliers.map((s) => (
+              <option key={s.id} value={s.id}>
+                {s.name}
+              </option>
+            ))}
+          </select>
+        </div>
+      </div>
+      </details>
 
       <div className="flex gap-6">
         <label className="flex items-center gap-2 text-sm">

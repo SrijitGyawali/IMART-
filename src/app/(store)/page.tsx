@@ -22,20 +22,27 @@ export default async function HomePage() {
     getCategories({ publishedOnly: true }), getBrands({ publishedOnly: true }), getStoreContent("banner", { limit: 5 }),
     getStoreContent("article", { limit: 3 }), getStoreContent("review", { limit: 3 }),
   ]);
-  const phones = products.filter(p => /iphone/i.test(p.name));
-  const laptops = products.filter(p => /macbook|laptop/i.test(p.name));
-  const accessories = products.filter(p => /charger|airpod|cable|case|earbud|adapter/i.test(p.name));
-  const phone = phones.find(product => /iphone 17 pro\b/i.test(product.name) && product.stock > 0) ?? phones[0];
+  const inCategory = (...slugs: string[]) => {
+    const ids = new Set(categories.filter(c => slugs.includes(c.slug)).map(c => c.id));
+    return products.filter(p => p.category_id && ids.has(p.category_id));
+  };
+  const phones = inCategory("iphone");
+  const laptops = inCategory("macbook");
+  const accessories = inCategory("chargers", "airpods", "accessories", "cases");
+  const phone = phones.find(product => /iphone \d+ pro\b/i.test(product.name) && product.stock > 0) ?? phones.find(product => product.stock > 0) ?? phones[0];
   const selections = [phone ?? products[0], laptops[0] ?? phones.find(product => product.id !== phone?.id) ?? products[1], accessories[0] ?? products[2]];
   const promos = banners.length ? banners.slice(0, 5).map(b => ({ id: b.id, title: b.title, summary: b.summary, image: b.image_url, href: b.link_url || "/products", eyebrow: String(b.metadata.eyebrow || "Discover iMart"), price: null as number | null })) : selections.filter(Boolean).map((p, index) => ({ id: p.id, title: index === 0 ? "Make every day\na little more Pro." : index === 1 ? "Big ideas.\nMeet your upgrade." : "Small essentials.\nA big difference.", summary: groupDisplayName(p), image: p.images[0] || "/renders/hero-fallback.v2.webp", href: "/products/" + p.slug, eyebrow: ["YOUR NEXT CHAPTER", "WORK. CREATE. REPEAT.", "THE EVERYDAY EDIT"][index], price: p.price as number | null }));
-  const quick = ["Charger", "Cable", "Case", "AirPods", "Adapter", "Apple Pencil", "iPad", "Apple Watch"];
+  const quick = [
+    { label: "MacBook", slug: "macbook" }, { label: "iPad", slug: "ipad" }, { label: "Apple Watch", slug: "apple-watch" }, { label: "AirPods", slug: "airpods" },
+    { label: "Chargers", slug: "chargers" }, { label: "Cables", term: "cable" }, { label: "Phone cases", slug: "cases" }, { label: "Adapters", term: "adapter" },
+  ];
   const featuredCards = (featured.length ? featured : newest).map(product => <ProductCard key={product.id} product={product} />);
   const newestCards = newest.map(product => <ProductCard key={product.id} product={product} />);
   const guideCards = articles.length ? articles.slice(0, 3).map(a => ({ slug: a.slug, title: a.title, summary: a.summary, image: a.image_url, topic: "The iMart journal" })) : buyingGuides.map((guide, index) => ({ ...guide, image: selections[index]?.images[0] ?? "/renders/hero-fallback.v2.webp" }));
   return <main className="catalogue-home">
     <h1 className="sr-only">iMart — Your next upgrade starts here</h1>
     <section className="store-container promo-mosaic" aria-label="Discover at iMart">{promos.length ? promos.map((promo, index) => <Link key={promo.id + index} href={promo.href} className={"promo-tile promo-tone-" + index % 3}><div className="promo-copy"><span>{promo.eyebrow}</span><h2>{promo.title}</h2><p>{promo.summary}</p>{promo.price !== null && <strong>{formatPrice(promo.price)}</strong>}<span className="promo-shop">Explore now <StoreIcon name="arrow" width={17} /></span></div><div className="promo-art"><Image src={promo.image || "/renders/hero-fallback.v2.webp"} alt={promo.summary || promo.title} fill unoptimized sizes="(max-width: 650px) 90vw, 33vw" loading={index === 0 ? "eager" : "lazy"} /></div></Link>) : <div className="catalogue-intro"><h2>Your next upgrade starts here.</h2><p>Phones, accessories and advice from your local iMart team.</p><Link href="/products" className="store-button">Explore the store →</Link></div>}</section>
-    <section className="store-container quick-section"><div className="section-heading compact"><h2>The little things you need.</h2><Link href="/categories">Browse categories →</Link></div><div className="quick-links">{quick.map(term => { const product = products.find(p => p.name.toLowerCase().includes(term.toLowerCase())); return <Link href={searchHref(term)} key={term}>{product?.images[0] ? <Image src={product.images[0]} alt="" width={52} height={52} unoptimized /> : <StoreIcon name={/phone|watch|ipad/i.test(term) ? "phone" : "grid"} width={28} height={28} />}<span>{term === "Case" ? "Phone cases" : term + (["AirPods", "iPad", "Apple Watch"].includes(term) ? "" : "s")}</span></Link>; })}</div></section>
+    <section className="store-container quick-section"><div className="section-heading compact"><h2>The little things you need.</h2><Link href="/categories">Browse categories →</Link></div><div className="quick-links">{quick.map(({ label, slug, term }) => { const product = slug ? inCategory(slug)[0] : products.find(p => p.name.toLowerCase().includes(term ?? "")); return <Link href={slug ? `/products?category=${slug}` : searchHref(term ?? "")} key={label}>{product?.images[0] ? <Image src={product.images[0]} alt="" width={52} height={52} unoptimized /> : <StoreIcon name={/watch|ipad/i.test(label) ? "phone" : "grid"} width={28} height={28} />}<span>{label}</span></Link>; })}</div></section>
     <section className="store-container category-section"><div className="section-heading"><h2>Shop by category</h2><Link href="/categories">Explore all →</Link></div><div className="category-gallery">{categories.map(category => {
       const product = products.find(p => p.category_id === category.id && p.images[0]);
       const image = category.image_url && isSafeStorefrontUrl(category.image_url, "image") ? category.image_url : product?.images[0];

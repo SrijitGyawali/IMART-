@@ -2,6 +2,7 @@ import Link from "next/link";
 import type { Metadata } from "next";
 import { getBrands, getCategories, getProductPage } from "@/lib/queries";
 import { catalogueHref, catalogueParams, parseCatalogueFilters, type ProductFilters } from "@/lib/catalogue-filters";
+import { APPLE_FAMILIES } from "@/lib/apple-catalog";
 import { ProductCard } from "@/components/product-card";
 import { StoreIcon } from "@/components/store-icon";
 
@@ -23,7 +24,8 @@ export default async function ProductsPage({ searchParams }: {
     getCategories({ publishedOnly: true }), getBrands({ publishedOnly: true }), getProductPage(filters),
   ]);
   const { products, page, total, totalPages, saleAvailable } = result;
-  const categoryName = categories.find(category => category.slug === categorySlug)?.name;
+  const categoryName = categories.find(category => category.slug === categorySlug)?.name
+    ?? APPLE_FAMILIES.find(family => family.categorySlug === categorySlug)?.label;
   const brandName = brands.find(brand => brand.slug === brandSlug)?.name;
   const heading = search ? "Search results" : onSale ? "Sale" : categoryName ?? brandName ?? "All products";
   const hasFilters = categorySlug || brandSlug || search || inStock || minPrice !== undefined || maxPrice !== undefined || onSale;

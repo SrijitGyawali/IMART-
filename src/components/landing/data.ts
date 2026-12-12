@@ -109,7 +109,7 @@ function groupProducts(categories: Category[], products: Product[]): Group[] {
     .filter((g) => g.products.length > 0);
   const macs = active.filter((p) => MAC_PATTERN.test(p.name));
   if (macs.length > 0 && !groups.some((g) => g.key === "mac")) {
-    groups.push({ key: "mac", label: "Mac", href: "/products?q=MacBook", products: macs });
+    groups.push({ key: "mac", label: "Mac", href: "/products?category=macbook", products: macs });
   }
   const rank = (key: string) => {
     const i = GROUP_PRIORITY.indexOf(key);

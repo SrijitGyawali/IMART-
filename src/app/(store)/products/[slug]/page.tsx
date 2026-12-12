@@ -3,6 +3,7 @@ import { notFound } from "next/navigation";
 import type { Metadata } from "next";
 import { getProductBySlug, getProductGroupSiblings, getRelatedProducts } from "@/lib/queries";
 import { formatColors, formatStorage } from "@/lib/format";
+import { optionLabel } from "@/lib/product-options";
 import { getStoreContent } from "@/lib/storefront/content";
 import { AddToCart } from "@/components/add-to-cart";
 import { VariantPicker } from "@/components/variant-picker";
@@ -39,7 +40,7 @@ export default async function ProductDetailPage({ params }: { params: Promise<{ 
   for (const [label, value] of [
     ["Model", product.model],
     ["Colour", formatColors(product.color)],
-    ["Storage", formatStorage(product.storage)],
+    [optionLabel(product.storage), formatStorage(product.storage)],
     ["RAM", formatStorage(product.ram)],
     ["Warranty", product.warranty_months ? `${product.warranty_months} ${product.warranty_months === 1 ? "month" : "months"}` : ""],
     ...Object.entries(product.specifications ?? {}),

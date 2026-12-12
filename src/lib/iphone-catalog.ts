@@ -12,6 +12,8 @@ export const IPHONE_COLOURS: Record<string, string> = {
   "Cosmic Orange": "#e5732f", "Deep Blue": "#2f3a56", "Soft Pink": "#f3d3d6",
   Glacier: "#c5d3dc", Burgundy: "#5a1e2b",
   "Star White": "#f4f2ec", "Night Sky": "#253248",
+  Blush: "#efcdc7", Citrus: "#e3dd86", Indigo: "#4a5577", Orange: "#f0a070", Slate: "#5a5653", Natural: "#c3bcb0",
+  "Dark Bronze": "#5b4a3e", "Radiant Gold": "#dfbf8a", "Pearl White": "#f3f1ec", "Night Blue": "#27314a",
 };
 
 type Spec = { colours: string[]; storage: string[] };
@@ -85,10 +87,4 @@ export function colourSwatch(name: string): string {
   if (known) return known;
   const word = Object.keys(FALLBACK_SWATCHES).find(key => lower.includes(key));
   return word ? FALLBACK_SWATCHES[word] : "#c7c7cc";
-}
-
-export function storageBytes(value: string): number {
-  const m = /^(\d+(?:\.\d+)?)\s*(GB|TB)$/i.exec(value.trim());
-  if (!m) return Number.MAX_SAFE_INTEGER;
-  return Number(m[1]) * (m[2].toUpperCase() === "TB" ? 1024 : 1);
 }

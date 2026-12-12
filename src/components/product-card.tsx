@@ -1,7 +1,8 @@
 import Image from "next/image";
 import Link from "next/link";
 import { formatVariant } from "@/lib/format";
-import { colourSwatch, storageBytes } from "@/lib/iphone-catalog";
+import { colourSwatch } from "@/lib/iphone-catalog";
+import { stripNameSuffix, summariseOptions } from "@/lib/product-options";
 import type { PublicProduct } from "@/lib/types";
 import { StoreIcon } from "./store-icon";
 
@@ -13,18 +14,13 @@ function getComparisonPrice({ price, compare_at_price }: PublicProduct) {
     : undefined;
 }
 
-function stripSuffix(name: string, suffix: string | undefined) {
-  const s = suffix?.trim();
-  return s && name.toLowerCase().endsWith(" " + s.toLowerCase()) ? name.slice(0, -s.length - 1).trimEnd() : name;
-}
-
 export function groupDisplayName(product: PublicProduct) {
   if ((product.variant_count ?? 1) < 2) return product.name;
   const colours = (product.variant_colours?.length ?? 0) > 1;
   const storages = (product.variant_storages?.length ?? 0) > 1;
   let name = product.name;
-  if (colours) name = stripSuffix(name, product.color);
-  if (storages) name = stripSuffix(name, product.storage);
+  if (colours) name = stripNameSuffix(name, product.color);
+  if (storages) name = stripNameSuffix(name, product.storage);
   return name || product.name;
 }
 
@@ -41,12 +37,12 @@ export function ProductPrices({ product, from = false }: { product: PublicProduc
 
 export function ProductCard({ product }: { product: PublicProduct }) {
   const colours = product.variant_colours ?? [];
-  const storages = [...(product.variant_storages ?? [])].sort((a, b) => storageBytes(a) - storageBytes(b));
+  const storages = product.variant_storages ?? [];
   const grouped = (product.variant_count ?? 1) > 1 && (colours.length > 1 || storages.length > 1);
   const variedPrice = grouped && product.min_price !== undefined && product.max_price !== undefined && product.min_price < product.max_price;
   const name = grouped ? groupDisplayName(product) : product.name;
   const variant = grouped
-    ? [colours.length > 1 ? `${colours.length} colours` : formatVariant(colours[0], null), storages.length > 1 ? `${storages[0]} – ${storages[storages.length - 1]}` : storages[0]].filter(Boolean).join(" · ")
+    ? [colours.length > 1 ? `${colours.length} colours` : formatVariant(colours[0], null), summariseOptions(storages)].filter(Boolean).join(" · ")
     : formatVariant(product.color, product.storage);
   return (
     <Link href={"/products/" + product.slug} className="shop-product" data-cursor="view">

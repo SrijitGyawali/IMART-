@@ -43,7 +43,7 @@ export default async function EditProductPage({
       <header className="ops-page-heading mt-5">
         <div>
           <h1>{product.name}</h1>
-          <p className="ops-subtitle">Edit product details, images, and specifications.</p>
+          <p className="ops-subtitle">Change the price, stock, photos or details.</p>
         </div>
       </header>
       <section className="mb-6 grid gap-5 rounded-xl border border-border bg-white p-5 sm:grid-cols-2" aria-labelledby="inventory-heading">
@@ -61,6 +61,7 @@ export default async function EditProductPage({
         siblings={siblingRows ?? []}
       />
       <ProductForm
+        key={[product.name, product.model, product.color, product.storage, product.category_id, ...(product.images ?? [])].join("|")}
         product={product}
         returnHref={returnHref}
         categories={categories}

@@ -3,7 +3,8 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { IPHONE_MODELS } from "@/lib/iphone-models";
-import { colourSwatch, storageBytes } from "@/lib/iphone-catalog";
+import { colourSwatch } from "@/lib/iphone-catalog";
+import { compareOptions, optionHeading } from "@/lib/product-options";
 
 interface VariantOption {
   slug: string;
@@ -31,7 +32,7 @@ export function VariantPicker({
     .sort((a, b) => modelOrder(b) - modelOrder(a) || a.localeCompare(b));
   const scoped = options.filter(sameModel);
   const colors = Array.from(new Set(scoped.map((o) => o.color).filter(Boolean)));
-  const storages = Array.from(new Set(scoped.map((o) => o.storage).filter(Boolean))).sort((a, b) => storageBytes(a) - storageBytes(b));
+  const storages = Array.from(new Set(scoped.map((o) => o.storage).filter(Boolean))).sort(compareOptions);
   const exact = (color: string, storage: string) => scoped.find((o) => o.color === color && o.storage === storage);
   const nearest = (color: string, storage: string) =>
     exact(color, storage)?.slug ?? scoped.find((o) => o.color === color)?.slug ?? scoped.find((o) => o.storage === storage)?.slug;
@@ -67,7 +68,7 @@ export function VariantPicker({
               const available = Boolean(exact(color, currentStorage));
               return (
                 <Link key={color} href={slug ? `/products/${slug}` : "#"} scroll={false}
-                  aria-label={`${color}${available ? "" : " (in another capacity)"}`} aria-current={active ? "true" : undefined} title={color}
+                  aria-label={`${color}${available ? "" : " (in another option)"}`} aria-current={active ? "true" : undefined} title={color}
                   className="variant-swatch" data-active={active ? "" : undefined} data-unavailable={available ? undefined : ""}>
                   <span style={{ background: colourSwatch(color) }} />
                 </Link>
@@ -79,7 +80,7 @@ export function VariantPicker({
 
       {storages.length > 1 && (
         <div className="variant-group">
-          <p className="variant-heading">Choose Capacity</p>
+          <p className="variant-heading">{optionHeading(storages)}</p>
           <div className="variant-chips">
             {storages.map((storage) => {
               const slug = nearest(currentColor, storage);
