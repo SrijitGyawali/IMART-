@@ -71,3 +71,5 @@ html { scroll-behavior: smooth; }
 .variant-chip:hover { border-color: var(--text); }
 .variant-chip[data-active] { border-color: var(--accent); color: var(--accent); background: color-mix(in srgb, var(--accent) 5%, #fff); font-weight: 650; }
 .variant-chip[data-unavailable]:not([data-active]) { color: var(--muted); border-style: dashed; }
+.phone-colours { margin-top: 22px; }
+.phone-colours .variant-swatch { padding: 0; background: none; cursor: pointer; }
