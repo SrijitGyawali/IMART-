@@ -146,17 +146,20 @@ export function VariantsPanel({ product, siblings, accessory = false }: {
             {[v.color, v.storage].filter(Boolean).join(" · ") || v.name}
             {v.id === product.id && <em className="ml-2 text-xs text-muted not-italic">this one</em>}
           </td>
-          <td>{firstOfColour(v) ? <VariantPhoto variant={v} /> : <span className="text-xs text-muted">same as above</span>}</td>
+          <td>{accessory ? <span className="grid h-14 w-14 place-items-center overflow-hidden rounded-lg border border-border bg-surface text-xs text-muted">
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            {v.images[0] ? <img src={v.images[0]} alt="" className="h-full w-full object-contain" /> : "None"}
+          </span> : firstOfColour(v) ? <VariantPhoto variant={v} /> : <span className="text-xs text-muted">same as above</span>}</td>
           <td className="tabular-nums">{formatPrice(v.price)}</td>
           <td className="tabular-nums">{v.stock}</td>
           <td>{v.id !== product.id && <Link href={`/admin/products/${v.id}/edit`} className="whitespace-nowrap text-sm text-accent">Edit →</Link>}</td>
         </tr>)}</tbody>
       </table>
-      <p className="mt-2 text-xs text-muted">“Change photo” updates that colour in every size. Use Edit to change a price or stock.</p>
+      <p className="mt-2 text-xs text-muted">{accessory ? "Use Edit to change a case colour's price, stock or photos." : "“Change photo” updates that colour in every size. Use Edit to change a price or stock."}</p>
     </div>}
 
     <form onSubmit={e => { e.preventDefault(); save(e.currentTarget); }} className={`grid gap-4 ${grouped ? "border-t border-border pt-4" : ""}`}>
-      {grouped && <p className="text-sm font-semibold">Add more colours or sizes</p>}
+      {grouped && <p className="text-sm font-semibold">{accessory ? "Add another case colour" : "Add more colours or sizes"}</p>}
       {!grouped && !known && !accessory && <div className="grid gap-1.5 sm:max-w-md">
         <label htmlFor="variant-model" className="text-sm">Is this an Apple product? <span className="text-muted">Pick it to fill in its colours and sizes.</span></label>
         <select id="variant-model" value={picked} onChange={e => pickModel(e.target.value)} className={field}>
@@ -216,7 +219,7 @@ export function VariantsPanel({ product, siblings, accessory = false }: {
       </div>}
 
       <div className="flex items-center gap-3">
-        <button type="submit" className="ops-button ops-primary" disabled={pending || !keep || (grouped && fresh.length === 0)}>{pending ? "Saving…" : grouped ? "Add these" : "Save colours and sizes"}</button>
+        <button type="submit" className="ops-button ops-primary" disabled={pending || !keep || (grouped && fresh.length === 0)}>{pending ? "Saving…" : grouped ? "Add these" : accessory ? "Save case colours" : "Save colours and sizes"}</button>
         {message && <p className={`text-sm ${message.ok ? "text-green-700" : "text-red-700"}`} role="status">{message.text}</p>}
       </div>
     </form>
