@@ -1,11 +1,12 @@
 "use client";
 
 import Image from "next/image";
-import { useRef, useState } from "react";
+import { useRef } from "react";
+import { useGallery } from "./gallery-state";
 import { StoreIcon } from "./store-icon";
 
 export function ProductGallery({ images, name }: { images: string[]; name: string }) {
-  const [selected, setSelected] = useState(0);
+  const [selected, setSelected] = useGallery();
   const start = useRef<number | null>(null);
   const count = images.length;
   const go = (step: number) => setSelected(i => (i + step + count) % count);
