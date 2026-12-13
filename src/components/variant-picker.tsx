@@ -20,11 +20,13 @@ export function VariantPicker({
   currentColor,
   currentStorage,
   currentModel = "",
+  colourHeading = "Choose Colour",
 }: {
   options: VariantOption[];
   currentColor: string;
   currentStorage: string;
   currentModel?: string;
+  colourHeading?: string;
 }) {
   const router = useRouter();
   const sameModel = (o: VariantOption) => !currentModel || !o.model || o.model === currentModel;
@@ -48,7 +50,8 @@ export function VariantPicker({
             id="variant-model"
             value={currentModel}
             onChange={(e) => {
-              const slug = options.find((o) => o.model === e.target.value)?.slug;
+              const matches = options.filter((o) => o.model === e.target.value);
+              const slug = (matches.find((o) => o.color === currentColor) ?? matches[0])?.slug;
               if (slug) router.push(`/products/${slug}`);
             }}
             className="variant-select"
@@ -60,7 +63,7 @@ export function VariantPicker({
 
       {colors.length > 1 && (
         <div className="variant-group">
-          <p className="variant-heading">Choose Colour <span>{currentColor}</span></p>
+          <p className="variant-heading">{colourHeading} <span>{currentColor}</span></p>
           <div className="variant-swatches">
             {colors.map((color) => {
               const slug = nearest(color, currentStorage);
