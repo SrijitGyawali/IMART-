@@ -8,6 +8,8 @@ import type { Product } from "@/lib/types";
 import { ProductForm } from "../../product-form";
 import { ProductVisibility, StockAdjust } from "../../stock-adjust";
 import { VariantsPanel } from "../../variants-panel";
+import { PhonePhotosPanel } from "../../phone-photos-panel";
+import { phonePhotoList, sharesPhotos } from "@/lib/phone-cases";
 
 export const dynamic = "force-dynamic";
 
@@ -34,8 +36,12 @@ export default async function EditProductPage({
 
   if (!product) notFound();
   const { data: siblingRows } = product.product_group_id
-    ? await supabase.from("products").select("id,name,color,storage,price,stock,images").eq("product_group_id", product.product_group_id).neq("id", product.id).order("price")
+    ? await supabase.from("products").select("id,name,model,color,storage,price,stock,images").eq("product_group_id", product.product_group_id).neq("id", product.id).order("price")
     : { data: [] };
+  const linked = siblingRows ?? [];
+  const isCase = categories.some(c => c.id === product.category_id && c.slug === "cases");
+  const sameModel = linked.filter(s => (s.model ?? "").trim() === (product.model ?? "").trim());
+  const otherModels = linked.filter(s => !sameModel.includes(s) && (s.color ?? "") === (product.color ?? ""));
 
   return (
     <main className="ops-page w-full max-w-4xl!">
@@ -56,9 +62,16 @@ export default async function EditProductPage({
         </div>
         <StockAdjust productId={product.id} stock={product.stock} />
       </section>
+      {otherModels.length > 0 && <nav className="mb-6 flex flex-wrap items-center gap-2" aria-label="Same product for other models">
+        <span className="text-sm text-muted">Also listed for:</span>
+        {otherModels.map(s => <Link key={s.id} href={`/admin/products/${s.id}/edit`} className="ops-button">{s.model || s.name}</Link>)}
+      </nav>}
+      {isCase && <PhonePhotosPanel productId={product.id} savedModel={product.model ?? ""} photos={Object.fromEntries(phonePhotoList(product.model, product.phone_photos, product.images ?? []).map(p => [p.colour, p.url]))}
+        shared={otherModels.filter(s => sharesPhotos(s.model, product.model)).map(s => s.model ?? "")} />}
       <VariantsPanel
+        accessory={isCase}
         product={{ id: product.id, name: product.name, model: product.model ?? null, color: product.color ?? null, storage: product.storage ?? null, price: product.price, stock: product.stock, images: product.images ?? [] }}
-        siblings={siblingRows ?? []}
+        siblings={sameModel}
       />
       <ProductForm
         key={[product.name, product.model, product.color, product.storage, product.category_id, ...(product.images ?? [])].join("|")}
