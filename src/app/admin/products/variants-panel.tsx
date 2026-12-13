@@ -50,9 +50,10 @@ function VariantPhoto({ variant }: { variant: Variant }) {
 const toggled = (list: string[], value: string) => (list.includes(value) ? list.filter(v => v !== value) : [...list, value]);
 const same = (a: string, b: string) => a.toLowerCase() === b.toLowerCase();
 
-export function VariantsPanel({ product, siblings }: {
+export function VariantsPanel({ product, siblings, accessory = false }: {
   product: Variant & { model: string | null };
   siblings: Variant[];
+  accessory?: boolean;
 }) {
   const router = useRouter();
   const [pending, start] = useTransition();
@@ -63,7 +64,7 @@ export function VariantsPanel({ product, siblings }: {
   const existing = new Set(all.map(v => `${(v.color ?? "").toLowerCase()}|${(v.storage ?? "").toLowerCase()}`));
 
   const [picked, setPicked] = useState("");
-  const known = findAppleModel(product.model);
+  const known = accessory ? undefined : findAppleModel(product.model);
   const found = known ?? findAppleModel(picked);
   const matchOption = (value: string, options: string[]) => {
     const v = /^\d+$/.test(value) ? `${value}GB` : value;
@@ -132,8 +133,8 @@ export function VariantsPanel({ product, siblings }: {
 
   return <section className="mb-6 grid gap-5 rounded-xl border border-border bg-white p-5" aria-labelledby="variants-heading">
     <div>
-      <h2 id="variants-heading" className="font-semibold">Colours &amp; sizes</h2>
-      <p className="mt-1 text-sm text-muted">Customers see one product and pick the colour and size. Each colour has its own photo.</p>
+      <h2 id="variants-heading" className="font-semibold">{accessory ? "Case colours" : <>Colours &amp; sizes</>}</h2>
+      <p className="mt-1 text-sm text-muted">{accessory ? "Only needed if the case itself comes in different colours." : "Customers see one product and pick the colour and size. Each colour has its own photo."}</p>
     </div>
 
     {grouped && <div className="overflow-x-auto">
@@ -156,7 +157,7 @@ export function VariantsPanel({ product, siblings }: {
 
     <form onSubmit={e => { e.preventDefault(); save(e.currentTarget); }} className={`grid gap-4 ${grouped ? "border-t border-border pt-4" : ""}`}>
       {grouped && <p className="text-sm font-semibold">Add more colours or sizes</p>}
-      {!grouped && !known && <div className="grid gap-1.5 sm:max-w-md">
+      {!grouped && !known && !accessory && <div className="grid gap-1.5 sm:max-w-md">
         <label htmlFor="variant-model" className="text-sm">Is this an Apple product? <span className="text-muted">Pick it to fill in its colours and sizes.</span></label>
         <select id="variant-model" value={picked} onChange={e => pickModel(e.target.value)} className={field}>
           <option value="">No, or not listed</option>
@@ -179,7 +180,7 @@ export function VariantsPanel({ product, siblings }: {
         </div>
       </fieldset>
 
-      {(optionList.length > 0 || !found || found.model.options.length > 0) && <fieldset>
+      {(optionList.length > 0 || (!found && !accessory) || (found?.model.options.length ?? 0) > 0) && <fieldset>
         <legend className="mb-2 text-sm">{found?.family.optionTitle ?? "Sizes"} <span className="text-muted">(leave off if it has none)</span></legend>
         <div className="flex flex-wrap gap-2">
           {optionList.map(o => <label key={o} className={`cursor-pointer rounded-full border px-3 py-1.5 text-xs font-medium ${options.includes(o) ? "border-accent" : "border-border opacity-50"}`}>
