@@ -9,6 +9,9 @@ import { AddToCart } from "@/components/add-to-cart";
 import { VariantPicker } from "@/components/variant-picker";
 import { ProductCard, ProductPrices } from "@/components/product-card";
 import { ProductGallery } from "@/components/product-gallery";
+import { GalleryProvider } from "@/components/gallery-state";
+import { PhoneColourPicker } from "@/components/phone-colour-picker";
+import { phonePhotoList } from "@/lib/phone-cases";
 import { StoreIcon } from "@/components/store-icon";
 
 export const revalidate = 60;
@@ -36,6 +39,7 @@ export default async function ProductDetailPage({ params }: { params: Promise<{ 
   const variantOptions = siblings.length
     ? [product, ...siblings].map(item => ({ slug: item.slug, color: item.color ?? "", storage: item.storage ?? "", model: item.model ?? "" }))
     : [];
+  const phonePhotos = phonePhotoList(product.model, product.phone_photos, product.images);
   const specs = new Map<string, string>();
   for (const [label, value] of [
     ["Model", product.model],
@@ -62,15 +66,16 @@ export default async function ProductDetailPage({ params }: { params: Promise<{ 
         <Link href="/products">All products</Link><StoreIcon name="chevron" width={11} />
         <span aria-current="page">{product.name}</span>
       </nav>
-      <div className="product-detail-layout">
-        <ProductGallery key={product.id} images={product.images} name={product.name} />
+      <GalleryProvider key={product.id}><div className="product-detail-layout">
+        <ProductGallery images={product.images} name={product.name} />
         <div className="product-detail-info">
           <p className={"product-availability " + (inStock ? "" : "unavailable")}>
             {inStock ? "In stock" : "Out of stock"}
           </p>
           <h1>{product.name}</h1>
           <div className="detail-price"><ProductPrices product={product} /></div>
-          {variantOptions.length > 0 && <VariantPicker options={variantOptions} currentColor={product.color ?? ""} currentStorage={product.storage ?? ""} currentModel={product.model ?? ""} />}
+          {variantOptions.length > 0 && <VariantPicker options={variantOptions} currentColor={product.color ?? ""} currentStorage={product.storage ?? ""} currentModel={product.model ?? ""} colourHeading={phonePhotos.length > 0 ? "Choose Case Colour" : undefined} />}
+          {phonePhotos.length > 0 && <PhoneColourPicker model={product.model ?? "iPhone"} photos={phonePhotos} images={product.images} />}
           {product.description && <p className="detail-description">{product.description}</p>}
           <div className="detail-buy"><AddToCart product={cartProduct} inStock={inStock} /></div>
           <div className="detail-promises">
@@ -85,7 +90,7 @@ export default async function ProductDetailPage({ params }: { params: Promise<{ 
             </p>
           </div>
         </div>
-      </div>
+      </div></GalleryProvider>
       {specs.size > 0 && (
         <section className="detail-section" aria-labelledby="product-specifications">
           <h2 id="product-specifications">Specifications</h2>
